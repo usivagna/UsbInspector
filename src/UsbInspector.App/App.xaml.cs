@@ -1,9 +1,4 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Data;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Navigation;
 
 // To learn more about WinUI, the WinUI project structure,
 // and more about our project templates, see: http://aka.ms/winui-project-info.
@@ -35,6 +30,12 @@ public partial class App : Application
     /// </summary>
     public static nint WindowHandle =>
         WinRT.Interop.WindowNative.GetWindowHandle(Window);
+
+    /// <summary>
+    /// A snapshot named on the command line, so one can be opened by dropping it on the app or through "Open with".
+    /// </summary>
+    public static string? FileToOpen { get; } = Environment.GetCommandLineArgs().Skip(1)
+        .FirstOrDefault(arg => arg.EndsWith(".json", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Initializes the singleton application object.

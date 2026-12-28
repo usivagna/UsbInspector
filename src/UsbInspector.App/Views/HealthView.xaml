@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="UsbInspector_App.Views.HealthView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:UsbInspector_App.Controls"
+    xmlns:core="using:UsbInspector.Core.Models">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="FindingTemplate" x:DataType="core:Finding">
+            <Grid ColumnSpacing="14" Padding="20,16" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid VerticalAlignment="Top" Margin="0,2,0,0">
+                    <FontIcon Glyph="&#xEB90;" FontSize="18" Visibility="{x:Bind IsProblem}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" AutomationProperties.Name="Problem" />
+                    <FontIcon Glyph="&#xE7BA;" FontSize="18" Visibility="{x:Bind IsWarning}" Foreground="{ThemeResource SystemFillColorCautionBrush}" AutomationProperties.Name="Warning" />
+                    <FontIcon Glyph="&#xE946;" FontSize="18" Visibility="{x:Bind IsTip}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.Name="Tip" />
+                </Grid>
+                <StackPanel Grid.Column="1" Spacing="4" MaxWidth="640" HorizontalAlignment="Left">
+                    <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind Explanation}" Style="{StaticResource SecondaryTextStyle}" />
+                    <TextBlock Text="{x:Bind NextStep}" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="2" Content="Show" Click="Show_Click" Visibility="{x:Bind c:Visible.WhenSet(Node)}" VerticalAlignment="Top"
+                        AutomationProperties.Name="{x:Bind Title}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="CheckTemplate" x:DataType="core:HealthCheck">
+            <Grid ColumnSpacing="12" Padding="0,7">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid>
+                    <FontIcon Glyph="&#xE73E;" FontSize="16" Visibility="{x:Bind Passed}"
+                              Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                    <FontIcon Glyph="&#xE7BA;" FontSize="16" Visibility="{x:Bind Failed}"
+                              Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                </Grid>
+                <TextBlock Grid.Column="1" Text="{x:Bind Name}" />
+                <TextBlock Grid.Column="2" Text="{x:Bind Result}" Style="{StaticResource SecondaryTextStyle}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer>
+        <StackPanel Spacing="20" Padding="0,0,16,16">
+            <StackPanel Spacing="2">
+                <TextBlock Text="{x:Bind ViewModel.HealthTitle, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="{x:Bind ViewModel.HealthDetail, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" />
+            </StackPanel>
+
+            <Border Style="{StaticResource PanelStyle}" Visibility="{x:Bind c:Visible.WhenAny(ViewModel.Health.Findings.Count), Mode=OneWay}">
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Health.Findings, Mode=OneWay}" ItemTemplate="{StaticResource FindingTemplate}" IsTabStop="False" />
+            </Border>
+
+            <Border Style="{StaticResource PanelStyle}" Padding="20,16">
+                <StackPanel>
+                    <TextBlock Text="What was checked" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,6" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Health.Checks, Mode=OneWay}" ItemTemplate="{StaticResource CheckTemplate}" IsTabStop="False" />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="Windows tools" Style="{StaticResource SectionTitleStyle}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Open Device Manager" Command="{x:Bind ViewModel.OpenDeviceManagerCommand}" />
+                    <Button Content="Open USB settings" Command="{x:Bind ViewModel.OpenUsbSettingsCommand}" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.HasScanNotes, Mode=OneWay}">
+                <TextBlock Text="Notes from the scan" Style="{StaticResource SectionTitleStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.ScanNotes, Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" IsTextSelectionEnabled="True" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

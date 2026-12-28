@@ -1,0 +1,2404 @@
+{
+  "CapturedAtUtc": "2026-12-20T09:30:00+00:00",
+  "MachineName": "SAMPLE-DESKTOP",
+  "OsVersion": "Windows 11 25H2, build 26200.7000",
+  "IsElevated": false,
+  "ComputerManufacturer": "Fabrikam",
+  "ComputerModel": "Tower (sample)",
+  "PowerDelivery": {
+    "BatteryPresent": false,
+    "ChargingState": "NotPresent",
+    "IsPluggedIn": false,
+    "IsSupplyInadequate": false
+  },
+  "HostControllers": [
+    {
+      "Kind": "HostController",
+      "Name": "AMD USB 3.10 eXtensible Host Controller - 1.10 (Microsoft)",
+      "InstanceId": "PCI\\VEN_1022\u0026DEV_43EE\\4\u00261",
+      "DevInst": 0,
+      "IsHub": false,
+      "Speed": "Unknown",
+      "CapableSpeed": "Unknown",
+      "Functions": [],
+      "Configurations": [],
+      "StringDescriptors": [],
+      "BosCapabilities": [],
+      "Pnp": {
+        "DeviceDescription": "AMD USB 3.10 eXtensible Host Controller - 1.10 (Microsoft)",
+        "Service": "USBXHCI",
+        "DriverVersion": "10.0.26100.1",
+        "DriverDate": "2006-06-21",
+        "DriverProvider": "Microsoft",
+        "InstanceId": "PCI\\VEN_1022\u0026DEV_43EE\\4\u00261",
+        "ContainerId": "{00000000-0000-0000-ffff-ffffffffffff}",
+        "LocationInfo": "PCI bus 2, device 0, function 0",
+        "HardwareIds": [],
+        "CompatibleIds": [],
+        "LocationPaths": [],
+        "IsPartOfComputer": true,
+        "DriverStack": [
+          "\\Driver\\USBXHCI",
+          "\\Driver\\ACPI",
+          "\\Driver\\pci"
+        ],
+        "DriverInf": "usbxhci.inf",
+        "UpperFilters": [],
+        "LowerFilters": [],
+        "PowerState": "D0",
+        "RelatedDevices": [],
+        "AllProperties": {},
+        "BestDisplayName": "AMD USB 3.10 eXtensible Host Controller - 1.10 (Microsoft)"
+      },
+      "StorageDevices": [],
+      "Warnings": [],
+      "Children": [
+        {
+          "Kind": "RootHub",
+          "Name": "Root Hub",
+          "InstanceId": "USB\\ROOT_HUB30\\4D4E9955",
+          "DevInst": 0,
+          "IsHub": true,
+          "Speed": "Unknown",
+          "CapableSpeed": "Unknown",
+          "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_43EE-4\u00261#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+          "Functions": [],
+          "Configurations": [],
+          "StringDescriptors": [],
+          "BosCapabilities": [],
+          "StorageDevices": [],
+          "Warnings": [],
+          "Children": [
+            {
+              "Kind": "Device",
+              "Name": "WD Elements 25A2",
+              "InstanceId": "USB\\VID_1058\u0026PID_25A2\\575844314135",
+              "DevInst": 0,
+              "PortNumber": 1,
+              "IsHub": false,
+              "DeviceAddress": 2,
+              "Speed": "High",
+              "CapableSpeed": "Super",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_43EE-4\u00261#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 11
+                  }
+                ]
+              },
+              "Functions": [
+                {
+                  "Name": "WD Elements 25A2 USB Device",
+                  "Class": "DiskDrive",
+                  "Depth": 1
+                }
+              ],
+              "DeviceDescriptor": {
+                "BcdUsb": 800,
+                "DeviceClass": 0,
+                "DeviceSubClass": 0,
+                "DeviceProtocol": 0,
+                "MaxPacketSize0": 64,
+                "IdVendor": 4184,
+                "IdProduct": 9634,
+                "BcdDevice": 256,
+                "ManufacturerIndex": 1,
+                "ProductIndex": 2,
+                "SerialNumberIndex": 3,
+                "NumConfigurations": 1,
+                "Manufacturer": "WD",
+                "Product": "Elements 25A2",
+                "SerialNumber": "575844314135",
+                "UsbVersion": "3.2",
+                "VendorIdHex": "0x1058",
+                "ProductIdHex": "0x25A2"
+              },
+              "Configurations": [
+                {
+                  "ConfigurationValue": 1,
+                  "NumInterfaces": 1,
+                  "Attributes": 128,
+                  "MaxPowerRaw": 250,
+                  "ConfigurationStringIndex": 0,
+                  "SelfPowered": false,
+                  "RemoteWakeup": false,
+                  "MilliAmpsPerStep": 2,
+                  "MaxPowerMilliAmps": 500,
+                  "Interfaces": [
+                    {
+                      "InterfaceNumber": 0,
+                      "AlternateSetting": 0,
+                      "NumEndpoints": 1,
+                      "InterfaceClass": 8,
+                      "InterfaceSubClass": 0,
+                      "InterfaceProtocol": 0,
+                      "InterfaceStringIndex": 0,
+                      "ClassName": "Mass Storage",
+                      "Endpoints": []
+                    }
+                  ]
+                }
+              ],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Pnp": {
+                "DeviceDescription": "Elements 25A2",
+                "BusReportedDeviceDesc": "Elements 25A2",
+                "Manufacturer": "WD",
+                "Service": "USBSTOR",
+                "Class": "USB",
+                "DriverVersion": "10.0.26100.1",
+                "DriverDate": "2006-06-21",
+                "DriverProvider": "Microsoft",
+                "InstanceId": "USB\\VID_1058\u0026PID_25A2\\575844314135",
+                "ContainerId": "{34bbbf2b-93b8-4533-b560-a129e3910d8f}",
+                "HardwareIds": [
+                  "USB\\VID_1058\u0026PID_25A2"
+                ],
+                "CompatibleIds": [],
+                "LocationPaths": [],
+                "IsPartOfComputer": false,
+                "DriverStack": [
+                  "\\Driver\\USBSTOR",
+                  "\\Driver\\ACPI",
+                  "\\Driver\\USBHUB3"
+                ],
+                "DriverInf": "USBSTOR.inf",
+                "UpperFilters": [],
+                "LowerFilters": [],
+                "PowerState": "D0",
+                "FirstInstalled": "2026-06-03T09:30:00+00:00",
+                "LastArrived": "2026-12-20T08:30:00+00:00",
+                "RelatedDevices": [],
+                "AllProperties": {},
+                "BestDisplayName": "Elements 25A2"
+              },
+              "Power": {
+                "RequiredMilliAmps": 500,
+                "SelfPowered": false,
+                "RemoteWakeupCapable": false,
+                "ConnectionStatus": "DeviceConnected"
+              },
+              "StorageDevices": [
+                {
+                  "Model": "WD Elements 25A2",
+                  "SerialNumber": "575844314135",
+                  "DeviceId": "\\\\.\\PHYSICALDRIVE1",
+                  "CapacityBytes": 2000000000000,
+                  "IsReadOnly": false,
+                  "Volumes": [
+                    {
+                      "DriveLetter": "D:",
+                      "Label": "Backup",
+                      "FileSystem": "NTFS",
+                      "CapacityBytes": 1990000000000
+                    }
+                  ]
+                }
+              ],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 2: device failed enumeration",
+              "DevInst": 0,
+              "PortNumber": 2,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_43EE-4\u00261#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 12
+                  }
+                ]
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "DeviceFailedEnumeration"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "Device",
+              "Name": "Contoso USB-C to HDMI Adapter",
+              "InstanceId": "USB\\VID_2109\u0026PID_0100\\0000000000000001",
+              "DevInst": 0,
+              "PortNumber": 3,
+              "IsHub": false,
+              "DeviceAddress": 3,
+              "Speed": "Full",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": true,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_43EE-4\u00261#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 13
+                  }
+                ]
+              },
+              "Functions": [],
+              "DeviceDescriptor": {
+                "BcdUsb": 512,
+                "DeviceClass": 0,
+                "DeviceSubClass": 0,
+                "DeviceProtocol": 0,
+                "MaxPacketSize0": 64,
+                "IdVendor": 8457,
+                "IdProduct": 256,
+                "BcdDevice": 256,
+                "ManufacturerIndex": 1,
+                "ProductIndex": 2,
+                "SerialNumberIndex": 3,
+                "NumConfigurations": 1,
+                "Manufacturer": "Contoso",
+                "Product": "USB-C to HDMI Adapter",
+                "SerialNumber": "0000000000000001",
+                "UsbVersion": "2",
+                "VendorIdHex": "0x2109",
+                "ProductIdHex": "0x0100"
+              },
+              "Configurations": [
+                {
+                  "ConfigurationValue": 1,
+                  "NumInterfaces": 1,
+                  "Attributes": 128,
+                  "MaxPowerRaw": 50,
+                  "ConfigurationStringIndex": 0,
+                  "SelfPowered": false,
+                  "RemoteWakeup": false,
+                  "MilliAmpsPerStep": 2,
+                  "MaxPowerMilliAmps": 100,
+                  "Interfaces": [
+                    {
+                      "InterfaceNumber": 0,
+                      "AlternateSetting": 0,
+                      "NumEndpoints": 1,
+                      "InterfaceClass": 17,
+                      "InterfaceSubClass": 0,
+                      "InterfaceProtocol": 0,
+                      "InterfaceStringIndex": 0,
+                      "ClassName": "Billboard",
+                      "Endpoints": []
+                    }
+                  ]
+                }
+              ],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Pnp": {
+                "DeviceDescription": "USB-C to HDMI Adapter",
+                "BusReportedDeviceDesc": "USB-C to HDMI Adapter",
+                "Manufacturer": "Contoso",
+                "Service": "WINUSB",
+                "Class": "USB",
+                "DriverVersion": "10.0.26100.1",
+                "DriverDate": "2006-06-21",
+                "DriverProvider": "Microsoft",
+                "InstanceId": "USB\\VID_2109\u0026PID_0100\\0000000000000001",
+                "ContainerId": "{9c20dc49-9fda-4d52-a06f-7d5e710b8765}",
+                "HardwareIds": [
+                  "USB\\VID_2109\u0026PID_0100"
+                ],
+                "CompatibleIds": [],
+                "LocationPaths": [],
+                "IsPartOfComputer": false,
+                "DriverStack": [
+                  "\\Driver\\WINUSB",
+                  "\\Driver\\ACPI",
+                  "\\Driver\\USBHUB3"
+                ],
+                "DriverInf": "WINUSB.inf",
+                "UpperFilters": [],
+                "LowerFilters": [],
+                "PowerState": "D0",
+                "FirstInstalled": "2026-06-03T09:30:00+00:00",
+                "LastArrived": "2026-12-20T08:30:00+00:00",
+                "RelatedDevices": [],
+                "AllProperties": {},
+                "BestDisplayName": "USB-C to HDMI Adapter"
+              },
+              "Power": {
+                "RequiredMilliAmps": 100,
+                "SelfPowered": false,
+                "RemoteWakeupCapable": false,
+                "ConnectionStatus": "DeviceConnected"
+              },
+              "UsbC": {
+                "IsTypeCConnector": true,
+                "HasBillboardCapability": true,
+                "AlternateModes": [
+                  {
+                    "SVID": 65281,
+                    "Index": 0,
+                    "Name": "DisplayPort",
+                    "State": "Tried, but failed",
+                    "SvidHex": "0xFF01"
+                  }
+                ],
+                "HasAnyData": true
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 4: (empty)",
+              "DevInst": 0,
+              "PortNumber": 4,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_43EE-4\u00261#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 14
+                  }
+                ]
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "Device",
+              "Name": "Kingston DataTraveler 3.0",
+              "InstanceId": "USB\\VID_0951\u0026PID_1666\\E0D55EA573F2F460",
+              "DevInst": 0,
+              "PortNumber": 5,
+              "IsHub": false,
+              "DeviceAddress": 4,
+              "Speed": "High",
+              "CapableSpeed": "Super",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": []
+              },
+              "Functions": [],
+              "DeviceDescriptor": {
+                "BcdUsb": 800,
+                "DeviceClass": 0,
+                "DeviceSubClass": 0,
+                "DeviceProtocol": 0,
+                "MaxPacketSize0": 64,
+                "IdVendor": 2385,
+                "IdProduct": 5734,
+                "BcdDevice": 256,
+                "ManufacturerIndex": 1,
+                "ProductIndex": 2,
+                "SerialNumberIndex": 3,
+                "NumConfigurations": 1,
+                "Manufacturer": "Kingston",
+                "Product": "DataTraveler 3.0",
+                "SerialNumber": "E0D55EA573F2F460",
+                "UsbVersion": "3.2",
+                "VendorIdHex": "0x0951",
+                "ProductIdHex": "0x1666"
+              },
+              "Configurations": [
+                {
+                  "ConfigurationValue": 1,
+                  "NumInterfaces": 1,
+                  "Attributes": 128,
+                  "MaxPowerRaw": 150,
+                  "ConfigurationStringIndex": 0,
+                  "SelfPowered": false,
+                  "RemoteWakeup": false,
+                  "MilliAmpsPerStep": 2,
+                  "MaxPowerMilliAmps": 300,
+                  "Interfaces": [
+                    {
+                      "InterfaceNumber": 0,
+                      "AlternateSetting": 0,
+                      "NumEndpoints": 1,
+                      "InterfaceClass": 8,
+                      "InterfaceSubClass": 0,
+                      "InterfaceProtocol": 0,
+                      "InterfaceStringIndex": 0,
+                      "ClassName": "Mass Storage",
+                      "Endpoints": []
+                    }
+                  ]
+                }
+              ],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Pnp": {
+                "DeviceDescription": "DataTraveler 3.0",
+                "BusReportedDeviceDesc": "DataTraveler 3.0",
+                "Manufacturer": "Kingston",
+                "Service": "USBSTOR",
+                "Class": "USB",
+                "DriverVersion": "10.0.26100.1",
+                "DriverDate": "2006-06-21",
+                "DriverProvider": "Microsoft",
+                "InstanceId": "USB\\VID_0951\u0026PID_1666\\E0D55EA573F2F460",
+                "ContainerId": "{7cda9da2-3ab5-451f-87b9-77a590e1b12c}",
+                "HardwareIds": [
+                  "USB\\VID_0951\u0026PID_1666"
+                ],
+                "CompatibleIds": [],
+                "LocationPaths": [],
+                "IsPartOfComputer": false,
+                "DriverStack": [
+                  "\\Driver\\USBSTOR",
+                  "\\Driver\\ACPI",
+                  "\\Driver\\USBHUB3"
+                ],
+                "DriverInf": "USBSTOR.inf",
+                "UpperFilters": [],
+                "LowerFilters": [],
+                "PowerState": "D0",
+                "FirstInstalled": "2026-06-03T09:30:00+00:00",
+                "LastArrived": "2026-12-20T08:30:00+00:00",
+                "RelatedDevices": [],
+                "AllProperties": {},
+                "BestDisplayName": "DataTraveler 3.0"
+              },
+              "Power": {
+                "RequiredMilliAmps": 300,
+                "SelfPowered": false,
+                "RemoteWakeupCapable": false,
+                "ConnectionStatus": "DeviceConnected"
+              },
+              "StorageDevices": [
+                {
+                  "Model": "Kingston DataTraveler 3.0",
+                  "SerialNumber": "E0D55EA573F2F460",
+                  "DeviceId": "\\\\.\\PHYSICALDRIVE1",
+                  "CapacityBytes": 62000000000,
+                  "Volumes": [
+                    {
+                      "DriveLetter": "G:",
+                      "FileSystem": "FAT32",
+                      "CapacityBytes": 61690000000
+                    }
+                  ]
+                }
+              ],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "Device",
+              "Name": "Prolific USB-Serial Controller",
+              "InstanceId": "USB\\VID_067B\u0026PID_2303\\5\u002667b2303\u00260\u00261",
+              "DevInst": 0,
+              "PortNumber": 6,
+              "IsHub": false,
+              "DeviceAddress": 5,
+              "Speed": "Full",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": []
+              },
+              "Functions": [],
+              "DeviceDescriptor": {
+                "BcdUsb": 512,
+                "DeviceClass": 0,
+                "DeviceSubClass": 0,
+                "DeviceProtocol": 0,
+                "MaxPacketSize0": 64,
+                "IdVendor": 1659,
+                "IdProduct": 8963,
+                "BcdDevice": 256,
+                "ManufacturerIndex": 1,
+                "ProductIndex": 2,
+                "SerialNumberIndex": 0,
+                "NumConfigurations": 1,
+                "Manufacturer": "Prolific",
+                "Product": "USB-Serial Controller",
+                "UsbVersion": "2",
+                "VendorIdHex": "0x067B",
+                "ProductIdHex": "0x2303"
+              },
+              "Configurations": [
+                {
+                  "ConfigurationValue": 1,
+                  "NumInterfaces": 1,
+                  "Attributes": 128,
+                  "MaxPowerRaw": 50,
+                  "ConfigurationStringIndex": 0,
+                  "SelfPowered": false,
+                  "RemoteWakeup": false,
+                  "MilliAmpsPerStep": 2,
+                  "MaxPowerMilliAmps": 100,
+                  "Interfaces": [
+                    {
+                      "InterfaceNumber": 0,
+                      "AlternateSetting": 0,
+                      "NumEndpoints": 1,
+                      "InterfaceClass": 255,
+                      "InterfaceSubClass": 0,
+                      "InterfaceProtocol": 0,
+                      "InterfaceStringIndex": 0,
+                      "ClassName": "Vendor Specific",
+                      "Endpoints": []
+                    }
+                  ]
+                }
+              ],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Pnp": {
+                "DeviceDescription": "USB-Serial Controller",
+                "BusReportedDeviceDesc": "USB-Serial Controller",
+                "Manufacturer": "Prolific",
+                "Class": "USB",
+                "InstanceId": "USB\\VID_067B\u0026PID_2303\\5\u002667b2303\u00260\u00261",
+                "ContainerId": "{2d471e26-3728-4700-9766-268ee8354701}",
+                "HardwareIds": [
+                  "USB\\VID_067B\u0026PID_2303"
+                ],
+                "CompatibleIds": [],
+                "LocationPaths": [],
+                "ProblemCode": 28,
+                "IsPartOfComputer": false,
+                "DriverStack": [],
+                "UpperFilters": [],
+                "LowerFilters": [],
+                "PowerState": "D0",
+                "FirstInstalled": "2026-06-03T09:30:00+00:00",
+                "LastArrived": "2026-12-20T08:30:00+00:00",
+                "RelatedDevices": [],
+                "AllProperties": {},
+                "BestDisplayName": "USB-Serial Controller"
+              },
+              "Power": {
+                "RequiredMilliAmps": 100,
+                "SelfPowered": false,
+                "RemoteWakeupCapable": false,
+                "ConnectionStatus": "DeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "Device",
+              "Name": "ASUS AURA LED Controller",
+              "InstanceId": "USB\\VID_0B05\u0026PID_19AF\\9876543210",
+              "DevInst": 0,
+              "PortNumber": 7,
+              "IsHub": false,
+              "DeviceAddress": 1,
+              "Speed": "Full",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": false,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": []
+              },
+              "Functions": [],
+              "DeviceDescriptor": {
+                "BcdUsb": 512,
+                "DeviceClass": 0,
+                "DeviceSubClass": 0,
+                "DeviceProtocol": 0,
+                "MaxPacketSize0": 64,
+                "IdVendor": 2821,
+                "IdProduct": 6575,
+                "BcdDevice": 256,
+                "ManufacturerIndex": 1,
+                "ProductIndex": 2,
+                "SerialNumberIndex": 3,
+                "NumConfigurations": 1,
+                "Manufacturer": "ASUS",
+                "Product": "AURA LED Controller",
+                "SerialNumber": "9876543210",
+                "UsbVersion": "2",
+                "VendorIdHex": "0x0B05",
+                "ProductIdHex": "0x19AF"
+              },
+              "Configurations": [
+                {
+                  "ConfigurationValue": 1,
+                  "NumInterfaces": 1,
+                  "Attributes": 160,
+                  "MaxPowerRaw": 8,
+                  "ConfigurationStringIndex": 0,
+                  "SelfPowered": false,
+                  "RemoteWakeup": true,
+                  "MilliAmpsPerStep": 2,
+                  "MaxPowerMilliAmps": 16,
+                  "Interfaces": [
+                    {
+                      "InterfaceNumber": 0,
+                      "AlternateSetting": 0,
+                      "NumEndpoints": 1,
+                      "InterfaceClass": 3,
+                      "InterfaceSubClass": 0,
+                      "InterfaceProtocol": 0,
+                      "InterfaceStringIndex": 0,
+                      "ClassName": "Human Interface Device (HID)",
+                      "Endpoints": []
+                    }
+                  ]
+                }
+              ],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Pnp": {
+                "DeviceDescription": "AURA LED Controller",
+                "BusReportedDeviceDesc": "AURA LED Controller",
+                "Manufacturer": "ASUS",
+                "Service": "HidUsb",
+                "Class": "HIDClass",
+                "DriverVersion": "10.0.26100.1",
+                "DriverDate": "2006-06-21",
+                "DriverProvider": "Microsoft",
+                "InstanceId": "USB\\VID_0B05\u0026PID_19AF\\9876543210",
+                "ContainerId": "{00000000-0000-0000-ffff-ffffffffffff}",
+                "HardwareIds": [
+                  "USB\\VID_0B05\u0026PID_19AF"
+                ],
+                "CompatibleIds": [],
+                "LocationPaths": [],
+                "IsPartOfComputer": true,
+                "DriverStack": [
+                  "\\Driver\\HidUsb",
+                  "\\Driver\\ACPI",
+                  "\\Driver\\USBHUB3"
+                ],
+                "DriverInf": "HidUsb.inf",
+                "UpperFilters": [],
+                "LowerFilters": [],
+                "PowerState": "D0",
+                "FirstInstalled": "2026-06-03T09:30:00+00:00",
+                "LastArrived": "2026-12-20T08:30:00+00:00",
+                "RelatedDevices": [],
+                "AllProperties": {},
+                "BestDisplayName": "AURA LED Controller"
+              },
+              "Power": {
+                "RequiredMilliAmps": 16,
+                "SelfPowered": false,
+                "RemoteWakeupCapable": true,
+                "ConnectionStatus": "DeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 8: (empty)",
+              "DevInst": 0,
+              "PortNumber": 8,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": false,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": []
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 9: (empty)",
+              "DevInst": 0,
+              "PortNumber": 9,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": []
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 10: (empty)",
+              "DevInst": 0,
+              "PortNumber": 10,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": false,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": []
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 11: (empty)",
+              "DevInst": 0,
+              "PortNumber": 11,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": false,
+                "SupportsUsb2": false,
+                "SupportsUsb3": true,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_43EE-4\u00261#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 1
+                  }
+                ]
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 12: (empty)",
+              "DevInst": 0,
+              "PortNumber": 12,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": false,
+                "SupportsUsb2": false,
+                "SupportsUsb3": true,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_43EE-4\u00261#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 2
+                  }
+                ]
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 13: (empty)",
+              "DevInst": 0,
+              "PortNumber": 13,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": true,
+                "SupportsUsb1": false,
+                "SupportsUsb2": false,
+                "SupportsUsb3": true,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_43EE-4\u00261#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 3
+                  }
+                ]
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 14: (empty)",
+              "DevInst": 0,
+              "PortNumber": 14,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": false,
+                "SupportsUsb2": false,
+                "SupportsUsb3": true,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_43EE-4\u00261#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 4
+                  }
+                ]
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 15: (empty)",
+              "DevInst": 0,
+              "PortNumber": 15,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": false,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": false,
+                "SupportsUsb2": false,
+                "SupportsUsb3": true,
+                "Companions": []
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 16: (empty)",
+              "DevInst": 0,
+              "PortNumber": 16,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": false,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": false,
+                "SupportsUsb2": false,
+                "SupportsUsb3": true,
+                "Companions": []
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Kind": "HostController",
+      "Name": "AMD USB 3.10 eXtensible Host Controller - 1.10 (Microsoft)",
+      "InstanceId": "PCI\\VEN_1022\u0026DEV_149C\\4\u00262",
+      "DevInst": 0,
+      "IsHub": false,
+      "Speed": "Unknown",
+      "CapableSpeed": "Unknown",
+      "Functions": [],
+      "Configurations": [],
+      "StringDescriptors": [],
+      "BosCapabilities": [],
+      "Pnp": {
+        "DeviceDescription": "AMD USB 3.10 eXtensible Host Controller - 1.10 (Microsoft)",
+        "Service": "USBXHCI",
+        "DriverVersion": "10.0.26100.1",
+        "DriverDate": "2006-06-21",
+        "DriverProvider": "Microsoft",
+        "InstanceId": "PCI\\VEN_1022\u0026DEV_149C\\4\u00262",
+        "ContainerId": "{00000000-0000-0000-ffff-ffffffffffff}",
+        "LocationInfo": "PCI bus 14, device 0, function 3",
+        "HardwareIds": [],
+        "CompatibleIds": [],
+        "LocationPaths": [],
+        "IsPartOfComputer": true,
+        "DriverStack": [
+          "\\Driver\\USBXHCI",
+          "\\Driver\\ACPI",
+          "\\Driver\\pci"
+        ],
+        "DriverInf": "usbxhci.inf",
+        "UpperFilters": [],
+        "LowerFilters": [],
+        "PowerState": "D0",
+        "RelatedDevices": [],
+        "AllProperties": {},
+        "BestDisplayName": "AMD USB 3.10 eXtensible Host Controller - 1.10 (Microsoft)"
+      },
+      "StorageDevices": [],
+      "Warnings": [],
+      "Children": [
+        {
+          "Kind": "RootHub",
+          "Name": "Root Hub",
+          "InstanceId": "USB\\ROOT_HUB30\\4E2DCDCD",
+          "DevInst": 0,
+          "IsHub": true,
+          "Speed": "Unknown",
+          "CapableSpeed": "Unknown",
+          "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_149C-4\u00262#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+          "Functions": [],
+          "Configurations": [],
+          "StringDescriptors": [],
+          "BosCapabilities": [],
+          "StorageDevices": [],
+          "Warnings": [],
+          "Children": [
+            {
+              "Kind": "ExternalHub",
+              "Name": "USB2.1 Hub",
+              "InstanceId": "USB\\VID_05E3\u0026PID_0610\\HUB2",
+              "DevInst": 0,
+              "PortNumber": 1,
+              "IsHub": true,
+              "DeviceAddress": 6,
+              "Speed": "High",
+              "CapableSpeed": "Unknown",
+              "HubPath": "USB#VID_05E3\u0026PID_0610#HUB2#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_149C-4\u00262#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 5
+                  }
+                ]
+              },
+              "Functions": [],
+              "DeviceDescriptor": {
+                "BcdUsb": 512,
+                "DeviceClass": 0,
+                "DeviceSubClass": 0,
+                "DeviceProtocol": 0,
+                "MaxPacketSize0": 64,
+                "IdVendor": 1507,
+                "IdProduct": 1552,
+                "BcdDevice": 256,
+                "ManufacturerIndex": 1,
+                "ProductIndex": 2,
+                "SerialNumberIndex": 3,
+                "NumConfigurations": 1,
+                "Manufacturer": "Generic",
+                "Product": "USB2.1 Hub",
+                "SerialNumber": "HUB2",
+                "UsbVersion": "2",
+                "VendorIdHex": "0x05E3",
+                "ProductIdHex": "0x0610"
+              },
+              "Configurations": [
+                {
+                  "ConfigurationValue": 1,
+                  "NumInterfaces": 1,
+                  "Attributes": 128,
+                  "MaxPowerRaw": 50,
+                  "ConfigurationStringIndex": 0,
+                  "SelfPowered": false,
+                  "RemoteWakeup": false,
+                  "MilliAmpsPerStep": 2,
+                  "MaxPowerMilliAmps": 100,
+                  "Interfaces": [
+                    {
+                      "InterfaceNumber": 0,
+                      "AlternateSetting": 0,
+                      "NumEndpoints": 1,
+                      "InterfaceClass": 9,
+                      "InterfaceSubClass": 0,
+                      "InterfaceProtocol": 0,
+                      "InterfaceStringIndex": 0,
+                      "ClassName": "Hub",
+                      "Endpoints": []
+                    }
+                  ]
+                }
+              ],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Pnp": {
+                "DeviceDescription": "USB2.1 Hub",
+                "BusReportedDeviceDesc": "USB2.1 Hub",
+                "Manufacturer": "Generic",
+                "Service": "USBHUB3",
+                "Class": "USB",
+                "DriverVersion": "10.0.26100.1",
+                "DriverDate": "2006-06-21",
+                "DriverProvider": "Microsoft",
+                "InstanceId": "USB\\VID_05E3\u0026PID_0610\\HUB2",
+                "ContainerId": "{33aa22bb-3b1e-4f7a-9a57-2f5b7c1d9e10}",
+                "HardwareIds": [
+                  "USB\\VID_05E3\u0026PID_0610"
+                ],
+                "CompatibleIds": [],
+                "LocationPaths": [],
+                "IsPartOfComputer": false,
+                "DriverStack": [
+                  "\\Driver\\USBHUB3",
+                  "\\Driver\\ACPI",
+                  "\\Driver\\USBHUB3"
+                ],
+                "DriverInf": "USBHUB3.inf",
+                "UpperFilters": [],
+                "LowerFilters": [],
+                "PowerState": "D0",
+                "FirstInstalled": "2026-06-03T09:30:00+00:00",
+                "LastArrived": "2026-12-20T08:30:00+00:00",
+                "RelatedDevices": [],
+                "AllProperties": {},
+                "BestDisplayName": "USB2.1 Hub"
+              },
+              "Power": {
+                "RequiredMilliAmps": 100,
+                "SelfPowered": false,
+                "RemoteWakeupCapable": false,
+                "ConnectionStatus": "DeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": [
+                {
+                  "Kind": "EmptyPort",
+                  "Name": "Port 1: (empty)",
+                  "DevInst": 0,
+                  "PortNumber": 1,
+                  "IsHub": false,
+                  "Speed": "Unknown",
+                  "CapableSpeed": "Unknown",
+                  "Port": {
+                    "IsUserConnectable": true,
+                    "IsDebugCapable": false,
+                    "HasMultipleCompanions": false,
+                    "IsTypeC": false,
+                    "SupportsUsb1": true,
+                    "SupportsUsb2": true,
+                    "SupportsUsb3": false,
+                    "Companions": [
+                      {
+                        "HubPath": "USB#VID_05E3\u0026PID_0626#HUB3#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                        "PortNumber": 1
+                      }
+                    ]
+                  },
+                  "Functions": [],
+                  "Configurations": [],
+                  "StringDescriptors": [],
+                  "BosCapabilities": [],
+                  "Power": {
+                    "ConnectionStatus": "NoDeviceConnected"
+                  },
+                  "StorageDevices": [],
+                  "Warnings": [],
+                  "Children": []
+                },
+                {
+                  "Kind": "Device",
+                  "Name": "Logitech HD Pro Webcam C920",
+                  "InstanceId": "USB\\VID_046D\u0026PID_08E5\\A1B2C3D4",
+                  "DevInst": 0,
+                  "PortNumber": 2,
+                  "IsHub": false,
+                  "DeviceAddress": 9,
+                  "Speed": "High",
+                  "CapableSpeed": "Unknown",
+                  "Port": {
+                    "IsUserConnectable": true,
+                    "IsDebugCapable": false,
+                    "HasMultipleCompanions": false,
+                    "IsTypeC": false,
+                    "SupportsUsb1": true,
+                    "SupportsUsb2": true,
+                    "SupportsUsb3": false,
+                    "Companions": [
+                      {
+                        "HubPath": "USB#VID_05E3\u0026PID_0626#HUB3#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                        "PortNumber": 2
+                      }
+                    ]
+                  },
+                  "Functions": [
+                    {
+                      "Name": "HD Pro Webcam C920",
+                      "Class": "Camera",
+                      "Depth": 1
+                    },
+                    {
+                      "Name": "Microphone (HD Pro Webcam C920)",
+                      "Class": "AudioEndpoint",
+                      "Depth": 1
+                    }
+                  ],
+                  "DeviceDescriptor": {
+                    "BcdUsb": 512,
+                    "DeviceClass": 0,
+                    "DeviceSubClass": 0,
+                    "DeviceProtocol": 0,
+                    "MaxPacketSize0": 64,
+                    "IdVendor": 1133,
+                    "IdProduct": 2277,
+                    "BcdDevice": 256,
+                    "ManufacturerIndex": 1,
+                    "ProductIndex": 2,
+                    "SerialNumberIndex": 3,
+                    "NumConfigurations": 1,
+                    "Manufacturer": "Logitech",
+                    "Product": "HD Pro Webcam C920",
+                    "SerialNumber": "A1B2C3D4",
+                    "UsbVersion": "2",
+                    "VendorIdHex": "0x046D",
+                    "ProductIdHex": "0x08E5"
+                  },
+                  "Configurations": [
+                    {
+                      "ConfigurationValue": 1,
+                      "NumInterfaces": 1,
+                      "Attributes": 128,
+                      "MaxPowerRaw": 250,
+                      "ConfigurationStringIndex": 0,
+                      "SelfPowered": false,
+                      "RemoteWakeup": false,
+                      "MilliAmpsPerStep": 2,
+                      "MaxPowerMilliAmps": 500,
+                      "Interfaces": [
+                        {
+                          "InterfaceNumber": 0,
+                          "AlternateSetting": 0,
+                          "NumEndpoints": 1,
+                          "InterfaceClass": 14,
+                          "InterfaceSubClass": 0,
+                          "InterfaceProtocol": 0,
+                          "InterfaceStringIndex": 0,
+                          "ClassName": "Video",
+                          "Endpoints": []
+                        }
+                      ]
+                    }
+                  ],
+                  "StringDescriptors": [],
+                  "BosCapabilities": [],
+                  "Pnp": {
+                    "DeviceDescription": "HD Pro Webcam C920",
+                    "BusReportedDeviceDesc": "HD Pro Webcam C920",
+                    "Manufacturer": "Logitech",
+                    "Service": "usbccgp",
+                    "Class": "Camera",
+                    "DriverVersion": "10.0.26100.1",
+                    "DriverDate": "2006-06-21",
+                    "DriverProvider": "Microsoft",
+                    "InstanceId": "USB\\VID_046D\u0026PID_08E5\\A1B2C3D4",
+                    "ContainerId": "{96efa53b-f68d-498a-b9b7-64d8ff9b1cc9}",
+                    "HardwareIds": [
+                      "USB\\VID_046D\u0026PID_08E5"
+                    ],
+                    "CompatibleIds": [],
+                    "LocationPaths": [],
+                    "IsPartOfComputer": false,
+                    "DriverStack": [
+                      "\\Driver\\usbccgp",
+                      "\\Driver\\ACPI",
+                      "\\Driver\\USBHUB3"
+                    ],
+                    "DriverInf": "usbccgp.inf",
+                    "UpperFilters": [],
+                    "LowerFilters": [],
+                    "PowerState": "D0",
+                    "FirstInstalled": "2026-06-03T09:30:00+00:00",
+                    "LastArrived": "2026-12-20T08:30:00+00:00",
+                    "RelatedDevices": [],
+                    "AllProperties": {},
+                    "BestDisplayName": "HD Pro Webcam C920"
+                  },
+                  "Power": {
+                    "RequiredMilliAmps": 500,
+                    "SelfPowered": false,
+                    "RemoteWakeupCapable": false,
+                    "ConnectionStatus": "DeviceConnected"
+                  },
+                  "StorageDevices": [],
+                  "Warnings": [],
+                  "Children": []
+                },
+                {
+                  "Kind": "EmptyPort",
+                  "Name": "Port 3: (empty)",
+                  "DevInst": 0,
+                  "PortNumber": 3,
+                  "IsHub": false,
+                  "Speed": "Unknown",
+                  "CapableSpeed": "Unknown",
+                  "Port": {
+                    "IsUserConnectable": true,
+                    "IsDebugCapable": false,
+                    "HasMultipleCompanions": false,
+                    "IsTypeC": false,
+                    "SupportsUsb1": true,
+                    "SupportsUsb2": true,
+                    "SupportsUsb3": false,
+                    "Companions": [
+                      {
+                        "HubPath": "USB#VID_05E3\u0026PID_0626#HUB3#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                        "PortNumber": 3
+                      }
+                    ]
+                  },
+                  "Functions": [],
+                  "Configurations": [],
+                  "StringDescriptors": [],
+                  "BosCapabilities": [],
+                  "Power": {
+                    "ConnectionStatus": "NoDeviceConnected"
+                  },
+                  "StorageDevices": [],
+                  "Warnings": [],
+                  "Children": []
+                },
+                {
+                  "Kind": "EmptyPort",
+                  "Name": "Port 4: (empty)",
+                  "DevInst": 0,
+                  "PortNumber": 4,
+                  "IsHub": false,
+                  "Speed": "Unknown",
+                  "CapableSpeed": "Unknown",
+                  "Port": {
+                    "IsUserConnectable": true,
+                    "IsDebugCapable": false,
+                    "HasMultipleCompanions": false,
+                    "IsTypeC": false,
+                    "SupportsUsb1": true,
+                    "SupportsUsb2": true,
+                    "SupportsUsb3": false,
+                    "Companions": [
+                      {
+                        "HubPath": "USB#VID_05E3\u0026PID_0626#HUB3#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                        "PortNumber": 4
+                      }
+                    ]
+                  },
+                  "Functions": [],
+                  "Configurations": [],
+                  "StringDescriptors": [],
+                  "BosCapabilities": [],
+                  "Power": {
+                    "ConnectionStatus": "NoDeviceConnected"
+                  },
+                  "StorageDevices": [],
+                  "Warnings": [],
+                  "Children": []
+                }
+              ]
+            },
+            {
+              "Kind": "Device",
+              "Name": "Corsair K70 Keyboard",
+              "InstanceId": "USB\\VID_1B1C\u0026PID_1B13\\0F02",
+              "DevInst": 0,
+              "PortNumber": 2,
+              "IsHub": false,
+              "DeviceAddress": 10,
+              "Speed": "Full",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_149C-4\u00262#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 6
+                  }
+                ]
+              },
+              "Functions": [
+                {
+                  "Name": "HID Keyboard Device",
+                  "Class": "Keyboard",
+                  "Depth": 1
+                }
+              ],
+              "DeviceDescriptor": {
+                "BcdUsb": 512,
+                "DeviceClass": 0,
+                "DeviceSubClass": 0,
+                "DeviceProtocol": 0,
+                "MaxPacketSize0": 64,
+                "IdVendor": 6940,
+                "IdProduct": 6931,
+                "BcdDevice": 256,
+                "ManufacturerIndex": 1,
+                "ProductIndex": 2,
+                "SerialNumberIndex": 3,
+                "NumConfigurations": 1,
+                "Manufacturer": "Corsair",
+                "Product": "K70 Keyboard",
+                "SerialNumber": "0F02",
+                "UsbVersion": "2",
+                "VendorIdHex": "0x1B1C",
+                "ProductIdHex": "0x1B13"
+              },
+              "Configurations": [
+                {
+                  "ConfigurationValue": 1,
+                  "NumInterfaces": 1,
+                  "Attributes": 160,
+                  "MaxPowerRaw": 250,
+                  "ConfigurationStringIndex": 0,
+                  "SelfPowered": false,
+                  "RemoteWakeup": true,
+                  "MilliAmpsPerStep": 2,
+                  "MaxPowerMilliAmps": 500,
+                  "Interfaces": [
+                    {
+                      "InterfaceNumber": 0,
+                      "AlternateSetting": 0,
+                      "NumEndpoints": 1,
+                      "InterfaceClass": 3,
+                      "InterfaceSubClass": 0,
+                      "InterfaceProtocol": 1,
+                      "InterfaceStringIndex": 0,
+                      "ClassName": "Human Interface Device (HID)",
+                      "Endpoints": []
+                    }
+                  ]
+                }
+              ],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Pnp": {
+                "DeviceDescription": "K70 Keyboard",
+                "BusReportedDeviceDesc": "K70 Keyboard",
+                "Manufacturer": "Corsair",
+                "Service": "usbccgp",
+                "Class": "USB",
+                "DriverVersion": "10.0.26100.1",
+                "DriverDate": "2006-06-21",
+                "DriverProvider": "Microsoft",
+                "InstanceId": "USB\\VID_1B1C\u0026PID_1B13\\0F02",
+                "ContainerId": "{ee29e2af-e9be-4625-b51c-50821e66945a}",
+                "HardwareIds": [
+                  "USB\\VID_1B1C\u0026PID_1B13"
+                ],
+                "CompatibleIds": [],
+                "LocationPaths": [],
+                "IsPartOfComputer": false,
+                "DriverStack": [
+                  "\\Driver\\usbccgp",
+                  "\\Driver\\ACPI",
+                  "\\Driver\\USBHUB3"
+                ],
+                "DriverInf": "usbccgp.inf",
+                "UpperFilters": [],
+                "LowerFilters": [],
+                "PowerState": "D0",
+                "FirstInstalled": "2026-06-03T09:30:00+00:00",
+                "LastArrived": "2026-12-20T08:30:00+00:00",
+                "RelatedDevices": [],
+                "AllProperties": {},
+                "BestDisplayName": "K70 Keyboard"
+              },
+              "Power": {
+                "RequiredMilliAmps": 500,
+                "SelfPowered": false,
+                "RemoteWakeupCapable": true,
+                "ConnectionStatus": "DeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "Device",
+              "Name": "Razer DeathAdder V2",
+              "InstanceId": "USB\\VID_1532\u0026PID_0084\\5\u0026153284\u00260\u00261",
+              "DevInst": 0,
+              "PortNumber": 3,
+              "IsHub": false,
+              "DeviceAddress": 11,
+              "Speed": "Full",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_149C-4\u00262#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 7
+                  }
+                ]
+              },
+              "Functions": [
+                {
+                  "Name": "HID-compliant mouse",
+                  "Class": "Mouse",
+                  "Depth": 1
+                }
+              ],
+              "DeviceDescriptor": {
+                "BcdUsb": 512,
+                "DeviceClass": 0,
+                "DeviceSubClass": 0,
+                "DeviceProtocol": 0,
+                "MaxPacketSize0": 64,
+                "IdVendor": 5426,
+                "IdProduct": 132,
+                "BcdDevice": 256,
+                "ManufacturerIndex": 1,
+                "ProductIndex": 2,
+                "SerialNumberIndex": 0,
+                "NumConfigurations": 1,
+                "Manufacturer": "Razer",
+                "Product": "DeathAdder V2",
+                "UsbVersion": "2",
+                "VendorIdHex": "0x1532",
+                "ProductIdHex": "0x0084"
+              },
+              "Configurations": [
+                {
+                  "ConfigurationValue": 1,
+                  "NumInterfaces": 1,
+                  "Attributes": 160,
+                  "MaxPowerRaw": 250,
+                  "ConfigurationStringIndex": 0,
+                  "SelfPowered": false,
+                  "RemoteWakeup": true,
+                  "MilliAmpsPerStep": 2,
+                  "MaxPowerMilliAmps": 500,
+                  "Interfaces": [
+                    {
+                      "InterfaceNumber": 0,
+                      "AlternateSetting": 0,
+                      "NumEndpoints": 1,
+                      "InterfaceClass": 3,
+                      "InterfaceSubClass": 0,
+                      "InterfaceProtocol": 2,
+                      "InterfaceStringIndex": 0,
+                      "ClassName": "Human Interface Device (HID)",
+                      "Endpoints": []
+                    }
+                  ]
+                }
+              ],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Pnp": {
+                "DeviceDescription": "DeathAdder V2",
+                "BusReportedDeviceDesc": "DeathAdder V2",
+                "Manufacturer": "Razer",
+                "Service": "usbccgp",
+                "Class": "USB",
+                "DriverVersion": "10.0.26100.1",
+                "DriverDate": "2006-06-21",
+                "DriverProvider": "Microsoft",
+                "InstanceId": "USB\\VID_1532\u0026PID_0084\\5\u0026153284\u00260\u00261",
+                "ContainerId": "{eda6b4df-bc45-4a03-ab98-613b7d5391b2}",
+                "HardwareIds": [
+                  "USB\\VID_1532\u0026PID_0084"
+                ],
+                "CompatibleIds": [],
+                "LocationPaths": [],
+                "ProblemCode": 22,
+                "IsPartOfComputer": false,
+                "DriverStack": [
+                  "\\Driver\\usbccgp",
+                  "\\Driver\\ACPI",
+                  "\\Driver\\USBHUB3"
+                ],
+                "DriverInf": "usbccgp.inf",
+                "UpperFilters": [],
+                "LowerFilters": [],
+                "PowerState": "D0",
+                "FirstInstalled": "2026-06-03T09:30:00+00:00",
+                "LastArrived": "2026-12-20T08:30:00+00:00",
+                "RelatedDevices": [],
+                "AllProperties": {},
+                "BestDisplayName": "DeathAdder V2"
+              },
+              "Power": {
+                "RequiredMilliAmps": 500,
+                "SelfPowered": false,
+                "RemoteWakeupCapable": true,
+                "ConnectionStatus": "DeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 4: (empty)",
+              "DevInst": 0,
+              "PortNumber": 4,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": false,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": true,
+                "SupportsUsb2": true,
+                "SupportsUsb3": false,
+                "Companions": []
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "ExternalHub",
+              "Name": "USB3.1 Hub",
+              "InstanceId": "USB\\VID_05E3\u0026PID_0626\\HUB3",
+              "DevInst": 0,
+              "PortNumber": 5,
+              "IsHub": true,
+              "DeviceAddress": 7,
+              "Speed": "Super",
+              "CapableSpeed": "Unknown",
+              "HubPath": "USB#VID_05E3\u0026PID_0626#HUB3#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": false,
+                "SupportsUsb2": false,
+                "SupportsUsb3": true,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_149C-4\u00262#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 1
+                  }
+                ]
+              },
+              "Functions": [],
+              "DeviceDescriptor": {
+                "BcdUsb": 800,
+                "DeviceClass": 0,
+                "DeviceSubClass": 0,
+                "DeviceProtocol": 0,
+                "MaxPacketSize0": 64,
+                "IdVendor": 1507,
+                "IdProduct": 1574,
+                "BcdDevice": 256,
+                "ManufacturerIndex": 1,
+                "ProductIndex": 2,
+                "SerialNumberIndex": 3,
+                "NumConfigurations": 1,
+                "Manufacturer": "Generic",
+                "Product": "USB3.1 Hub",
+                "SerialNumber": "HUB3",
+                "UsbVersion": "3.2",
+                "VendorIdHex": "0x05E3",
+                "ProductIdHex": "0x0626"
+              },
+              "Configurations": [
+                {
+                  "ConfigurationValue": 1,
+                  "NumInterfaces": 1,
+                  "Attributes": 128,
+                  "MaxPowerRaw": 12,
+                  "ConfigurationStringIndex": 0,
+                  "SelfPowered": false,
+                  "RemoteWakeup": false,
+                  "MilliAmpsPerStep": 8,
+                  "MaxPowerMilliAmps": 96,
+                  "Interfaces": [
+                    {
+                      "InterfaceNumber": 0,
+                      "AlternateSetting": 0,
+                      "NumEndpoints": 1,
+                      "InterfaceClass": 9,
+                      "InterfaceSubClass": 0,
+                      "InterfaceProtocol": 0,
+                      "InterfaceStringIndex": 0,
+                      "ClassName": "Hub",
+                      "Endpoints": []
+                    }
+                  ]
+                }
+              ],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Pnp": {
+                "DeviceDescription": "USB3.1 Hub",
+                "BusReportedDeviceDesc": "USB3.1 Hub",
+                "Manufacturer": "Generic",
+                "Service": "USBHUB3",
+                "Class": "USB",
+                "DriverVersion": "10.0.26100.1",
+                "DriverDate": "2006-06-21",
+                "DriverProvider": "Microsoft",
+                "InstanceId": "USB\\VID_05E3\u0026PID_0626\\HUB3",
+                "ContainerId": "{33aa22bb-3b1e-4f7a-9a57-2f5b7c1d9e10}",
+                "HardwareIds": [
+                  "USB\\VID_05E3\u0026PID_0626"
+                ],
+                "CompatibleIds": [],
+                "LocationPaths": [],
+                "IsPartOfComputer": false,
+                "DriverStack": [
+                  "\\Driver\\USBHUB3",
+                  "\\Driver\\ACPI",
+                  "\\Driver\\USBHUB3"
+                ],
+                "DriverInf": "USBHUB3.inf",
+                "UpperFilters": [],
+                "LowerFilters": [],
+                "PowerState": "D0",
+                "FirstInstalled": "2026-06-03T09:30:00+00:00",
+                "LastArrived": "2026-12-20T08:30:00+00:00",
+                "RelatedDevices": [],
+                "AllProperties": {},
+                "BestDisplayName": "USB3.1 Hub"
+              },
+              "Power": {
+                "RequiredMilliAmps": 100,
+                "SelfPowered": false,
+                "RemoteWakeupCapable": false,
+                "ConnectionStatus": "DeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": [
+                {
+                  "Kind": "Device",
+                  "Name": "Seagate Expansion",
+                  "InstanceId": "USB\\VID_0BC2\u0026PID_2322\\NAAAAAAA",
+                  "DevInst": 0,
+                  "PortNumber": 1,
+                  "IsHub": false,
+                  "DeviceAddress": 8,
+                  "Speed": "Super",
+                  "CapableSpeed": "Unknown",
+                  "Port": {
+                    "IsUserConnectable": true,
+                    "IsDebugCapable": false,
+                    "HasMultipleCompanions": false,
+                    "IsTypeC": false,
+                    "SupportsUsb1": false,
+                    "SupportsUsb2": false,
+                    "SupportsUsb3": true,
+                    "Companions": [
+                      {
+                        "HubPath": "USB#VID_05E3\u0026PID_0610#HUB2#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                        "PortNumber": 1
+                      }
+                    ]
+                  },
+                  "Functions": [],
+                  "DeviceDescriptor": {
+                    "BcdUsb": 800,
+                    "DeviceClass": 0,
+                    "DeviceSubClass": 0,
+                    "DeviceProtocol": 0,
+                    "MaxPacketSize0": 64,
+                    "IdVendor": 3010,
+                    "IdProduct": 8994,
+                    "BcdDevice": 256,
+                    "ManufacturerIndex": 1,
+                    "ProductIndex": 2,
+                    "SerialNumberIndex": 3,
+                    "NumConfigurations": 1,
+                    "Manufacturer": "Seagate",
+                    "Product": "Expansion",
+                    "SerialNumber": "NAAAAAAA",
+                    "UsbVersion": "3.2",
+                    "VendorIdHex": "0x0BC2",
+                    "ProductIdHex": "0x2322"
+                  },
+                  "Configurations": [
+                    {
+                      "ConfigurationValue": 1,
+                      "NumInterfaces": 1,
+                      "Attributes": 128,
+                      "MaxPowerRaw": 112,
+                      "ConfigurationStringIndex": 0,
+                      "SelfPowered": false,
+                      "RemoteWakeup": false,
+                      "MilliAmpsPerStep": 8,
+                      "MaxPowerMilliAmps": 896,
+                      "Interfaces": [
+                        {
+                          "InterfaceNumber": 0,
+                          "AlternateSetting": 0,
+                          "NumEndpoints": 1,
+                          "InterfaceClass": 8,
+                          "InterfaceSubClass": 0,
+                          "InterfaceProtocol": 0,
+                          "InterfaceStringIndex": 0,
+                          "ClassName": "Mass Storage",
+                          "Endpoints": []
+                        }
+                      ]
+                    }
+                  ],
+                  "StringDescriptors": [],
+                  "BosCapabilities": [],
+                  "Pnp": {
+                    "DeviceDescription": "Expansion",
+                    "BusReportedDeviceDesc": "Expansion",
+                    "Manufacturer": "Seagate",
+                    "Service": "UASPStor",
+                    "Class": "USB",
+                    "DriverVersion": "10.0.26100.1",
+                    "DriverDate": "2006-06-21",
+                    "DriverProvider": "Microsoft",
+                    "InstanceId": "USB\\VID_0BC2\u0026PID_2322\\NAAAAAAA",
+                    "ContainerId": "{5f7467b8-d850-448c-840e-05ec90215a24}",
+                    "HardwareIds": [
+                      "USB\\VID_0BC2\u0026PID_2322"
+                    ],
+                    "CompatibleIds": [],
+                    "LocationPaths": [],
+                    "IsPartOfComputer": false,
+                    "DriverStack": [
+                      "\\Driver\\UASPStor",
+                      "\\Driver\\ACPI",
+                      "\\Driver\\USBHUB3"
+                    ],
+                    "DriverInf": "UASPStor.inf",
+                    "UpperFilters": [],
+                    "LowerFilters": [],
+                    "PowerState": "D0",
+                    "FirstInstalled": "2026-06-03T09:30:00+00:00",
+                    "LastArrived": "2026-12-20T08:30:00+00:00",
+                    "RelatedDevices": [],
+                    "AllProperties": {},
+                    "BestDisplayName": "Expansion"
+                  },
+                  "Power": {
+                    "RequiredMilliAmps": 896,
+                    "SelfPowered": false,
+                    "RemoteWakeupCapable": false,
+                    "ConnectionStatus": "DeviceConnected"
+                  },
+                  "StorageDevices": [
+                    {
+                      "Model": "Seagate Expansion",
+                      "SerialNumber": "NAAAAAAA",
+                      "DeviceId": "\\\\.\\PHYSICALDRIVE1",
+                      "CapacityBytes": 4000000000000,
+                      "IsReadOnly": false,
+                      "Volumes": [
+                        {
+                          "DriveLetter": "H:",
+                          "Label": "Media",
+                          "FileSystem": "NTFS",
+                          "CapacityBytes": 3980000000000
+                        }
+                      ]
+                    }
+                  ],
+                  "Warnings": [],
+                  "Children": []
+                },
+                {
+                  "Kind": "EmptyPort",
+                  "Name": "Port 2: (empty)",
+                  "DevInst": 0,
+                  "PortNumber": 2,
+                  "IsHub": false,
+                  "Speed": "Unknown",
+                  "CapableSpeed": "Unknown",
+                  "Port": {
+                    "IsUserConnectable": true,
+                    "IsDebugCapable": false,
+                    "HasMultipleCompanions": false,
+                    "IsTypeC": false,
+                    "SupportsUsb1": false,
+                    "SupportsUsb2": false,
+                    "SupportsUsb3": true,
+                    "Companions": [
+                      {
+                        "HubPath": "USB#VID_05E3\u0026PID_0610#HUB2#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                        "PortNumber": 2
+                      }
+                    ]
+                  },
+                  "Functions": [],
+                  "Configurations": [],
+                  "StringDescriptors": [],
+                  "BosCapabilities": [],
+                  "Power": {
+                    "ConnectionStatus": "NoDeviceConnected"
+                  },
+                  "StorageDevices": [],
+                  "Warnings": [],
+                  "Children": []
+                },
+                {
+                  "Kind": "EmptyPort",
+                  "Name": "Port 3: (empty)",
+                  "DevInst": 0,
+                  "PortNumber": 3,
+                  "IsHub": false,
+                  "Speed": "Unknown",
+                  "CapableSpeed": "Unknown",
+                  "Port": {
+                    "IsUserConnectable": true,
+                    "IsDebugCapable": false,
+                    "HasMultipleCompanions": false,
+                    "IsTypeC": false,
+                    "SupportsUsb1": false,
+                    "SupportsUsb2": false,
+                    "SupportsUsb3": true,
+                    "Companions": [
+                      {
+                        "HubPath": "USB#VID_05E3\u0026PID_0610#HUB2#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                        "PortNumber": 3
+                      }
+                    ]
+                  },
+                  "Functions": [],
+                  "Configurations": [],
+                  "StringDescriptors": [],
+                  "BosCapabilities": [],
+                  "Power": {
+                    "ConnectionStatus": "NoDeviceConnected"
+                  },
+                  "StorageDevices": [],
+                  "Warnings": [],
+                  "Children": []
+                },
+                {
+                  "Kind": "EmptyPort",
+                  "Name": "Port 4: (empty)",
+                  "DevInst": 0,
+                  "PortNumber": 4,
+                  "IsHub": false,
+                  "Speed": "Unknown",
+                  "CapableSpeed": "Unknown",
+                  "Port": {
+                    "IsUserConnectable": true,
+                    "IsDebugCapable": false,
+                    "HasMultipleCompanions": false,
+                    "IsTypeC": false,
+                    "SupportsUsb1": false,
+                    "SupportsUsb2": false,
+                    "SupportsUsb3": true,
+                    "Companions": [
+                      {
+                        "HubPath": "USB#VID_05E3\u0026PID_0610#HUB2#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                        "PortNumber": 4
+                      }
+                    ]
+                  },
+                  "Functions": [],
+                  "Configurations": [],
+                  "StringDescriptors": [],
+                  "BosCapabilities": [],
+                  "Power": {
+                    "ConnectionStatus": "NoDeviceConnected"
+                  },
+                  "StorageDevices": [],
+                  "Warnings": [],
+                  "Children": []
+                }
+              ]
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 6: (empty)",
+              "DevInst": 0,
+              "PortNumber": 6,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": false,
+                "SupportsUsb2": false,
+                "SupportsUsb3": true,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_149C-4\u00262#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 2
+                  }
+                ]
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 7: (empty)",
+              "DevInst": 0,
+              "PortNumber": 7,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": true,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": false,
+                "SupportsUsb2": false,
+                "SupportsUsb3": true,
+                "Companions": [
+                  {
+                    "HubPath": "USB#ROOT_HUB30#PCI-VEN_1022\u0026DEV_149C-4\u00262#{f18a0e88-c30c-11d0-8815-00a0c906bed8}",
+                    "PortNumber": 3
+                  }
+                ]
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            },
+            {
+              "Kind": "EmptyPort",
+              "Name": "Port 8: (empty)",
+              "DevInst": 0,
+              "PortNumber": 8,
+              "IsHub": false,
+              "Speed": "Unknown",
+              "CapableSpeed": "Unknown",
+              "Port": {
+                "IsUserConnectable": false,
+                "IsDebugCapable": false,
+                "HasMultipleCompanions": false,
+                "IsTypeC": false,
+                "SupportsUsb1": false,
+                "SupportsUsb2": false,
+                "SupportsUsb3": true,
+                "Companions": []
+              },
+              "Functions": [],
+              "Configurations": [],
+              "StringDescriptors": [],
+              "BosCapabilities": [],
+              "Power": {
+                "ConnectionStatus": "NoDeviceConnected"
+              },
+              "StorageDevices": [],
+              "Warnings": [],
+              "Children": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "Usb4HostRouters": [],
+  "History": [],
+  "PowerSettings": {
+    "SelectiveSuspendPluggedIn": true,
+    "SelectiveSuspendOnBattery": true
+  },
+  "Warnings": [],
+  "DeviceCount": 9,
+  "HubCount": 4,
+  "Usb4RouterCount": 0,
+  "PhysicalDevices": [
+    {
+      "ContainerId": "{33aa22bb-3b1e-4f7a-9a57-2f5b7c1d9e10}",
+      "Name": "USB2.1 Hub",
+      "Members": [
+        {
+          "Name": "USB2.1 Hub",
+          "Kind": "ExternalHub",
+          "InstanceId": "USB\\VID_05E3\u0026PID_0610\\HUB2"
+        },
+        {
+          "Name": "USB3.1 Hub",
+          "Kind": "ExternalHub",
+          "InstanceId": "USB\\VID_05E3\u0026PID_0626\\HUB3"
+        }
+      ]
+    }
+  ],
+  "PhysicalPorts": [
+    {
+      "Name": "USB port 1",
+      "Role": "External",
+      "IsTypeC": false,
+      "Evidence": "CompanionPorts, InUse",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller A, port 1",
+        "Usb3: controller A, port 11"
+      ],
+      "Devices": [
+        "WD Elements 25A2"
+      ]
+    },
+    {
+      "Name": "USB port 2",
+      "Role": "External",
+      "IsTypeC": false,
+      "Evidence": "CompanionPorts, InUse",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller A, port 2",
+        "Usb3: controller A, port 12"
+      ],
+      "Devices": [
+        "Unrecognized device"
+      ]
+    },
+    {
+      "Name": "USB-C port",
+      "Role": "External",
+      "IsTypeC": true,
+      "Evidence": "CompanionPorts, TypeC, InUse",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller A, port 3",
+        "Usb3: controller A, port 13"
+      ],
+      "Devices": [
+        "Contoso USB-C to HDMI Adapter"
+      ]
+    },
+    {
+      "Name": "USB port 3",
+      "Role": "External",
+      "IsTypeC": false,
+      "Evidence": "CompanionPorts",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller A, port 4",
+        "Usb3: controller A, port 14"
+      ],
+      "Devices": []
+    },
+    {
+      "Name": "USB port 4",
+      "Role": "External",
+      "IsTypeC": false,
+      "Evidence": "InUse",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller A, port 5"
+      ],
+      "Devices": [
+        "Kingston DataTraveler 3.0"
+      ]
+    },
+    {
+      "Name": "USB port 5",
+      "Role": "External",
+      "IsTypeC": false,
+      "Evidence": "InUse",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller A, port 6"
+      ],
+      "Devices": [
+        "Prolific USB-Serial Controller"
+      ]
+    },
+    {
+      "Name": "USB port 6",
+      "Role": "External",
+      "IsTypeC": false,
+      "Evidence": "CompanionPorts, InUse",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller B, port 1",
+        "Usb3: controller B, port 5"
+      ],
+      "Devices": [
+        "USB3.1 Hub"
+      ]
+    },
+    {
+      "Name": "USB port 7",
+      "Role": "External",
+      "IsTypeC": false,
+      "Evidence": "CompanionPorts, InUse",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller B, port 2",
+        "Usb3: controller B, port 6"
+      ],
+      "Devices": [
+        "Corsair K70 Keyboard"
+      ]
+    },
+    {
+      "Name": "USB port 8",
+      "Role": "External",
+      "IsTypeC": false,
+      "Evidence": "CompanionPorts, InUse",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller B, port 3",
+        "Usb3: controller B, port 7"
+      ],
+      "Devices": [
+        "Razer DeathAdder V2"
+      ]
+    },
+    {
+      "Name": "Built in",
+      "Role": "BuiltIn",
+      "IsTypeC": false,
+      "Evidence": "InUse",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller A, port 7"
+      ],
+      "Devices": [
+        "ASUS AURA LED Controller"
+      ]
+    },
+    {
+      "Name": "Unconfirmed port",
+      "Role": "Unconfirmed",
+      "IsTypeC": false,
+      "Evidence": "None",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller A, port 9"
+      ],
+      "Devices": []
+    },
+    {
+      "Name": "Unused port",
+      "Role": "Unused",
+      "IsTypeC": false,
+      "Evidence": "None",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller A, port 8"
+      ],
+      "Devices": []
+    },
+    {
+      "Name": "Unused port",
+      "Role": "Unused",
+      "IsTypeC": false,
+      "Evidence": "None",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller A, port 10"
+      ],
+      "Devices": []
+    },
+    {
+      "Name": "Unused port",
+      "Role": "Unused",
+      "IsTypeC": false,
+      "Evidence": "None",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb3: controller A, port 15"
+      ],
+      "Devices": []
+    },
+    {
+      "Name": "Unused port",
+      "Role": "Unused",
+      "IsTypeC": false,
+      "Evidence": "None",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb3: controller A, port 16"
+      ],
+      "Devices": []
+    },
+    {
+      "Name": "Unused port",
+      "Role": "Unused",
+      "IsTypeC": false,
+      "Evidence": "None",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb2: controller B, port 4"
+      ],
+      "Devices": []
+    },
+    {
+      "Name": "Unused port",
+      "Role": "Unused",
+      "IsTypeC": false,
+      "Evidence": "None",
+      "MayCarryUsb4": false,
+      "LogicalPorts": [
+        "Usb3: controller B, port 8"
+      ],
+      "Devices": []
+    }
+  ]
+}

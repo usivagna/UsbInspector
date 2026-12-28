@@ -37,7 +37,11 @@ public sealed class UsbConfigurationDescriptorInfo
 
     public bool SelfPowered => (Attributes & 0x40) != 0;
     public bool RemoteWakeup => (Attributes & 0x20) != 0;
-    public int MaxPowerMilliAmps => MaxPowerRaw * 2; // USB 2.0 units of 2 mA
+
+    /// <summary>What one step of <see cref="MaxPowerRaw"/> is worth: 2 mA, or 8 mA for a device running at USB 3 speed.</summary>
+    public int MilliAmpsPerStep { get; init; } = 2;
+
+    public int MaxPowerMilliAmps => MaxPowerRaw * MilliAmpsPerStep;
 
     public List<UsbInterfaceDescriptorInfo> Interfaces { get; } = new();
 }

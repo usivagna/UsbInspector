@@ -5,8 +5,8 @@ using Xunit;
 namespace UsbInspector.Core.Tests;
 
 /// <summary>
-/// Tests for the pure logic added by the usability overhaul: device-type classification,
-/// physical-port confidence badges, and the plain-text snapshot report builder.
+/// Tests for how devices are described to people: their type, their name, the PC's power state and the
+/// plain-text report.
 /// </summary>
 public class UsabilityTests
 {
@@ -91,37 +91,48 @@ public class UsabilityTests
     }
 
     [Theory]
-    [InlineData(PortGroupSource.Usb4FabricPort, true, "✓ Confirmed")]
-    [InlineData(PortGroupSource.AcpiPld, true, "✓ Confirmed")]
-    [InlineData(PortGroupSource.LocationPathPrefix, false, "~ Likely")]
-    [InlineData(PortGroupSource.LocationInfo, false, "~ Likely")]
-    public void ConfidenceBadgeReflectsSource(PortGroupSource source, bool highConfidence, string badge)
+    [InlineData("Net", UsbDeviceCategory.Network)]
+    [InlineData("Ports", UsbDeviceCategory.SerialPort)]
+    [InlineData("Biometric", UsbDeviceCategory.Fingerprint)]
+    public void VendorSpecificDevicesAreClassifiedByTheirDriver(string windowsClass, UsbDeviceCategory expected)
     {
-        var group = new PhysicalPortGroup { Source = source };
-        Assert.Equal(highConfidence, group.IsHighConfidence);
-        Assert.Equal(badge, group.ConfidenceBadge);
+        UsbNode node = DeviceWithDeviceClass(0xFF);
+        node.Pnp = new PnpDeviceProperties { Class = windowsClass };
+        Assert.Equal(expected, UsbDeviceClassifier.Classify(node));
     }
 
+    [Theory]
+    [InlineData("SanDisk", "Ultra", "SanDisk Ultra")]
+    [InlineData("Logitech, Inc.", "Logitech G Pro", "Logitech G Pro")]
+    [InlineData("Generic", "USB3.1 Hub", "USB3.1 Hub")]
+    [InlineData("SanDisk", " ", null)]
+    public void NamesCombineMakerAndProductWithoutRepeating(string maker, string product, string? expected)
+        => Assert.Equal(expected, UsbDeviceNames.Compose(maker, product));
+
+    [Theory]
+    [InlineData(true, 40, "Charging at 40 W")]
+    [InlineData(true, -5, "Plugged in, but still using 5 W from the battery")]
+    [InlineData(false, -7, "On battery, using 7 W")]
+    public void DrainingTheBatteryIsNotCalledCharging(bool isPluggedIn, double watts, string expected)
+        => Assert.Equal(expected, new PowerDeliveryInfo { BatteryPresent = true, IsPluggedIn = isPluggedIn, ChargeRateWatts = watts }.Describe());
+
     [Fact]
-    public void SnapshotReportIncludesDeviceCountAndFriendlyType()
+    public void SnapshotReportListsWhatIsOnEachSocket()
     {
-        var snapshot = new UsbSnapshot { IsElevated = true };
-        var controller = new UsbNode { Kind = UsbNodeKind.HostController, Name = "xHCI controller" };
-        controller.Children.Add(DeviceWithDeviceClass(0x08, name: "Flash drive"));
-        snapshot.HostControllers.Add(controller);
+        UsbNode port = Usb.Port(1, UsbProtocol.Usb2, typeC: true).Plug("Flash drive", UsbSpeed.High);
+        port.DeviceDescriptor = new UsbDeviceDescriptorInfo { DeviceClass = 0x08 };
 
-        string report = SnapshotReport.Build(snapshot);
+        string report = SnapshotReport.Build(Usb.Snapshot(Usb.Controller("xHCI controller", port)));
 
-        Assert.Contains("USB Inspector", report);
-        Assert.Contains("Flash drive", report);
-        Assert.Contains("Storage drive", report);
-        Assert.Contains("1 device(s) connected", report);
+        Assert.Contains("USB-C port  (USB 2: controller A port 1)", report);
+        Assert.Contains("Flash drive: Storage drive, 480 Mbps", report);
+        Assert.Contains("A  xHCI controller", report);
     }
 
     [Fact]
     public void SnapshotReportDoesNotThrowOnEmptySnapshot()
     {
         string report = SnapshotReport.Build(new UsbSnapshot());
-        Assert.Contains("0 device(s) connected", report);
+        Assert.Contains("NOTHING TO FIX", report);
     }
 }

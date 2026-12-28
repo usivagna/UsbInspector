@@ -4,159 +4,303 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.Windows.Storage.Pickers;
 using UsbInspector.Core.Interop;
 using UsbInspector.Core.Models;
 using UsbInspector.Core.Services;
-using Windows.Storage;
-using Windows.Storage.Pickers;
-using WinRT.Interop;
 
 namespace UsbInspector_App.ViewModels;
 
-/// <summary>Backs the main page: topology tree, detail panes, live event log and commands.</summary>
+/// <summary>
+/// Owns the current scan and the selection, and derives everything the pages show from them. One selection
+/// is shared by every page, so picking a device in a list also picks it on the map.
+/// </summary>
 public sealed partial class MainPageViewModel : ObservableObject
 {
-    private readonly DispatcherQueue _dispatcher;
+    private const int MaxLogEntries = 200;
+
+    private readonly DispatcherQueue _dispatcher = DispatcherQueue.GetForCurrentThread();
     private readonly DeviceWatcher _watcher = new();
+    private readonly ConnectionStabilityTracker _stability = new();
+    private readonly PortLayoutStore _nameStore = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UsbInspector", "port-layout.json"));
+    private readonly DispatcherQueueTimer _rescan;
+
+    private Dictionary<string, PortAssignment> _names = new(StringComparer.OrdinalIgnoreCase);
     private UsbSnapshot? _snapshot;
-    private CancellationTokenSource? _refreshDebounce;
-    private bool _refreshPending;
+    private bool _rescanWhenDone;
+    private bool _isLeavingFile;
+    private bool _namesAreReadable = true;
 
     public MainPageViewModel()
     {
-        _dispatcher = DispatcherQueue.GetForCurrentThread();
-        InitializeDeviceManagement();
-        _watcher.DeviceChanged += OnDeviceChanged;
+        try
+        {
+            _names = _nameStore.Load();
+        }
+        catch (Exception ex)
+        {
+            // Saving now would replace a file that may still be recoverable, so naming stays off.
+            _namesAreReadable = false;
+            ErrorText = $"Your saved socket names couldn't be read: {ex.Message}";
+        }
+
+        // Plugging one device in raises a burst of notifications; scan once they settle.
+        _rescan = _dispatcher.CreateTimer();
+        _rescan.Interval = TimeSpan.FromMilliseconds(800);
+        _rescan.IsRepeating = false;
+        _rescan.Tick += (_, _) => RescanAfterChange();
+
+        _watcher.DeviceChanged += e => _dispatcher.TryEnqueue(() => OnDeviceEvent(e));
         _watcher.Start();
     }
 
-    public ObservableCollection<UsbTreeItem> RootItems { get; } = new();
-    public ObservableCollection<DetailRow> OverviewRows { get; } = new();
-    public ObservableCollection<DetailRow> PnpRows { get; } = new();
-    public ObservableCollection<DetailRow> PowerRows { get; } = new();
-    public ObservableCollection<DetailRow> UsbCRows { get; } = new();
-    public ObservableCollection<DetailRow> Usb4Rows { get; } = new();
-    public ObservableCollection<DetailRow> AlsoHereRows { get; } = new();
-    public ObservableCollection<string> EventLog { get; } = new();
+    /// <summary>Raised on every choice, even of what is already selected, so a closed inspector can open again.</summary>
+    public event Action? Selected;
 
-    [ObservableProperty] private UsbTreeItem? _selectedItem;
-    [ObservableProperty] private string _descriptorsText = string.Empty;
-    [ObservableProperty] private string _rawText = string.Empty;
-    [ObservableProperty] private string _selectedTitle = "Select a device";
-    [ObservableProperty] private string _statusSummary = "Scanning…";
-    [ObservableProperty] private string _powerDeliverySummary = string.Empty;
+    public ObservableCollection<ActivityItem> Activity { get; } = new();
+    public ObservableCollection<string> RawEvents { get; } = new();
+
+    [ObservableProperty] private PhysicalTopology? _topology;
+    [ObservableProperty] private PortMap? _map;
+    [ObservableProperty] private InspectorContent? _inspector;
+    [ObservableProperty] private IReadOnlyList<DeviceListItem> _devices = [];
+    [ObservableProperty] private IReadOnlyList<HistoryItem> _history = [];
+    [ObservableProperty] private IReadOnlyList<Usb4Card> _usb4Routers = [];
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNotBusy))]
-    private bool _isBusy;
-    public bool IsNotBusy => !IsBusy;
-    [ObservableProperty] private bool _isNotElevated = !Elevation.IsProcessElevated();
-    [ObservableProperty] private bool _hasSelection;
-    [ObservableProperty] private bool _hasDevices;
-    [ObservableProperty] private bool _isAdvancedMode;
-    [ObservableProperty] private string _searchText = string.Empty;
+    [NotifyPropertyChangedFor(nameof(IssueCount), nameof(HasIssues), nameof(HealthTitle), nameof(HealthDetail), nameof(ScanNotes))]
+    private HealthReport? _health;
 
-    // Per-tab visibility (data-gated), recomputed on selection.
-    [ObservableProperty] private bool _hasUsbCData;
-    [ObservableProperty] private bool _hasUsb4Data;
-    [ObservableProperty] private bool _hasAlsoHereData;
+    [ObservableProperty] private Selection _selection = Selection.ThisPc;
+    [ObservableProperty] private bool _showAllPorts;
 
-    partial void OnIsAdvancedModeChanged(bool value)
+    [ObservableProperty] private bool _isScanning;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    private string? _errorText;
+
+    /// <summary>The latest plug or unplug, offered as a shortcut to the device or socket involved.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotice), nameof(NoticeText))]
+    private DeviceChange? _notice;
+
+    /// <summary>Describes the opened file while a saved snapshot is shown instead of this PC.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsViewingFile), nameof(IsLive))]
+    private string? _fileText;
+
+    public bool HasError => ErrorText is not null;
+    public bool HasNotice => Notice is not null;
+    public string NoticeText => Notice is { } n ? new ActivityItem(n).Text + ": " + n.Detail : string.Empty;
+
+    /// <summary>The device the notice is about or, once it is unplugged, the socket it was on.</summary>
+    public Selection NoticeTarget => Notice switch
     {
-        RebuildTree();
-        RefreshDetails();
-    }
+        null => Selection.ThisPc,
+        { Kind: DeviceChangeKind.Disconnected, Socket.IsStandIn: true } => Selection.ThisPc,
+        { Kind: DeviceChangeKind.Disconnected } n => Selection.For(n.Socket),
+        { } n => Selection.For(n.Device),
+    };
 
-    partial void OnSearchTextChanged(string value) => RebuildTree();
+    public bool IsViewingFile => FileText is not null;
+    public bool IsLive => !IsViewingFile;
+
+    public bool HasUsb4 => Usb4Routers.Count > 0;
+
+    /// <summary>True when administrator rights would add something this PC actually has.</summary>
+    public bool NeedsAdminForUsb4 => IsLive && HasUsb4 && _snapshot?.IsElevated == false;
+
+    public int IssueCount => Health?.IssueCount ?? 0;
+    public bool HasIssues => IssueCount > 0;
+    public string HealthTitle => IssueCount switch
+    {
+        _ when Health is null => "Not checked yet",
+        0 => "Everything looks fine",
+        1 => "1 thing needs attention",
+        int n => $"{n} things need attention",
+    };
+
+    public string HealthDetail => Topology is null ? string.Empty
+        : $"Checked {Text.Count(Topology.AllDevices().Count(), "device")}, including the ones built in to the PC.";
+
+    public string ScanNotes => string.Join(Environment.NewLine, _snapshot?.Warnings ?? []);
+    public bool HasScanNotes => ScanNotes.Length > 0;
 
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        if (IsBusy)
+        _isLeavingFile = IsViewingFile;
+        if (IsScanning)
         {
+            _rescanWhenDone = true;
             return;
         }
 
-        IsBusy = true;
-        SelectedItem = null;
-        StatusSummary = "Scanning USB devices…";
-
+        IsScanning = true;
         try
         {
             do
             {
-                _refreshPending = false;
+                _rescanWhenDone = false;
                 UsbSnapshot snapshot = await Task.Run(() => new UsbInspectorService().Capture());
-                _snapshot = snapshot;
-
-                RebuildDeviceManagement();
-                RebuildTree();
-
-                IsNotElevated = !snapshot.IsElevated;
-                StatusSummary = BuildStatusSummary(snapshot);
-                PowerDeliverySummary = BuildPowerDeliverySummary(snapshot.PowerDelivery);
-
-                if (RootItems.Count == 0)
+                if (IsViewingFile && !_isLeavingFile)
                 {
-                    SelectedTitle = "No USB devices found";
-                    HasSelection = false;
+                    continue; // A file was opened during the scan; don't pull the user away from it.
                 }
-            } while (_refreshPending);
+
+                if (_isLeavingFile)
+                {
+                    FileText = null;
+                    Selection = Selection.ThisPc; // what was selected is in another PC
+                }
+
+                Show(snapshot, compareWithPrevious: !_isLeavingFile);
+                _isLeavingFile = false;
+            }
+            while (_rescanWhenDone);
         }
         finally
         {
-            IsBusy = false;
+            IsScanning = false;
         }
     }
 
     [RelayCommand]
-    private async Task ExportAsync()
+    public void Select(Selection selection)
     {
-        if (_snapshot is null)
-        {
-            StatusSummary = "Nothing to export yet — run a scan first.";
-            return;
-        }
-
-        var picker = new FileSavePicker
-        {
-            SuggestedStartLocation = PickerLocationId.Desktop,
-            SuggestedFileName = $"usb-snapshot-{DateTime.Now:yyyyMMdd-HHmmss}",
-        };
-        picker.FileTypeChoices.Add("JSON", new List<string> { ".json" });
-        InitializeWithWindow.Initialize(picker, App.WindowHandle);
-
-        StorageFile? file = await picker.PickSaveFileAsync();
-        if (file is null)
-        {
-            return;
-        }
-
-        await FileIO.WriteTextAsync(file, SnapshotExporter.ToJson(_snapshot));
-        StatusSummary = $"Exported snapshot to {file.Path}";
+        Selection = Topology is null ? selection : selection.UpdatedFor(Topology);
+        MarkSelection();
+        UpdateInspector();
+        Selected?.Invoke();
     }
 
-    [RelayCommand]
-    private void RelaunchAsAdmin()
-    {
-        string? exePath = Environment.ProcessPath;
-        if (exePath is null)
-        {
-            return;
-        }
+    public IReadOnlyList<SearchHit> Search(string text) => Topology is null ? [] : SearchHit.Find(Topology, text).Take(12).ToList();
 
+    /// <summary>True when a name given to this socket would still find it after a restart.</summary>
+    public bool CanName(PhysicalPort? port) => IsLive && _namesAreReadable && port is { Role: PortRole.External or PortRole.Unconfirmed }
+        && port.LogicalPorts.Any(p => p.LabelKey is not null);
+
+    public void NameSocket(PhysicalPort port, ChassisSide side, string label)
+    {
+        Dictionary<string, PortAssignment> updated = SocketNames.Rename(_names, port, side, label.Trim());
         try
         {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = exePath,
-                UseShellExecute = true,
-                Verb = "runas",
-            });
-            Application.Current.Exit();
+            _nameStore.Save(updated);
+            _names = updated;
+            ErrorText = null;
+            Show(_snapshot!, compareWithPrevious: false);
         }
         catch (Exception ex)
         {
-            StatusSummary = $"Could not relaunch elevated: {ex.Message}";
+            ErrorText = $"The name couldn't be saved: {ex.Message}";
+        }
+    }
+
+    partial void OnShowAllPortsChanged(bool value) => RebuildMap();
+
+    private void Show(UsbSnapshot snapshot, bool compareWithPrevious)
+    {
+        bool isFirst = _snapshot is null;
+        PhysicalTopology? previous = Topology;
+        _snapshot = snapshot;
+        Topology = PhysicalTopologyBuilder.Build(snapshot, IsLive ? _names : null);
+        Health = HealthAnalyzer.Analyze(snapshot, Topology);
+        Selection = Selection.UpdatedFor(Topology);
+        Devices = Topology.AllPorts().SelectMany(p => p.Devices.Select(d => new DeviceListItem(d, p, Topology, Health))).ToList();
+        History = snapshot.History.Select(h => new HistoryItem(h)).ToList();
+        Usb4Routers = Usb4Card.Build(Topology, SelectCommand);
+        OnPropertyChanged(nameof(HasUsb4));
+        OnPropertyChanged(nameof(NeedsAdminForUsb4));
+        OnPropertyChanged(nameof(HasScanNotes));
+
+        if (compareWithPrevious && !isFirst && previous is not null)
+        {
+            foreach (DeviceChange change in SnapshotDiff.Compare(previous, Topology))
+            {
+                Log(new ActivityItem(change));
+                Notice = change;
+            }
+        }
+
+        RebuildMap();
+        UpdateInspector();
+    }
+
+    private void RebuildMap()
+    {
+        if (Topology is not null && Health is not null)
+        {
+            Map = new PortMap(Topology, Health, ShowAllPorts);
+            MarkSelection();
+        }
+    }
+
+    private void MarkSelection()
+    {
+        Map?.ApplySelection(Selection);
+        foreach (Usb4Card router in Usb4Routers)
+        {
+            router.ApplySelection(Selection);
+        }
+    }
+
+    private void UpdateInspector()
+    {
+        if (_snapshot is null || Topology is null || Health is null)
+        {
+            return;
+        }
+
+        // Never leave a removed drive's details on screen: they could be mistaken for the one plugged in now.
+        Inspector = new InspectorBuilder(_snapshot, Topology, Health).Build(Selection) ?? new InspectorContent
+        {
+            Title = Inspector?.Title ?? "Device",
+            Subtitle = "No longer connected",
+            Glyph = Inspector?.Glyph ?? DeviceGlyphs.Unrecognized,
+        };
+    }
+
+    private void OnDeviceEvent(UsbDeviceEvent e)
+    {
+        RawEvents.Insert(0, e.Description);
+        Trim(RawEvents);
+
+        if (_stability.Record(e) is int arrivals)
+        {
+            string name = Topology?.AllDevices().FirstOrDefault(d => d.Device.InstanceIds.Contains(e.InstanceId, StringComparer.OrdinalIgnoreCase)).Device?.Name
+                ?? "A USB device";
+            Log(new ActivityItem($"{name} keeps reconnecting",
+                $"{arrivals} times in the last minute. A loose plug, a worn cable or too little power usually causes this."));
+        }
+
+        if (IsLive || _isLeavingFile)
+        {
+            _rescan.Start();
+        }
+    }
+
+    private void RescanAfterChange()
+    {
+        // A file may have been opened since the change; only the user decides to leave it.
+        if (IsLive || _isLeavingFile)
+        {
+            RefreshCommand.Execute(null);
+        }
+    }
+
+    private void Log(ActivityItem item)
+    {
+        Activity.Insert(0, item);
+        Trim(Activity);
+    }
+
+    private static void Trim<T>(ObservableCollection<T> log)
+    {
+        while (log.Count > MaxLogEntries)
+        {
+            log.RemoveAt(log.Count - 1);
         }
     }
 
@@ -165,359 +309,118 @@ public sealed partial class MainPageViewModel : ObservableObject
     {
         if (_snapshot is null)
         {
-            StatusSummary = "Nothing to copy yet — run a scan first.";
             return;
         }
 
+        CopyText(SnapshotReport.Build(_snapshot, Topology));
+    }
+
+    public static void CopyText(string text)
+    {
         var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
-        package.SetText(SnapshotReport.Build(_snapshot));
+        package.SetText(text);
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
-        StatusSummary = "Copied a plain-text device summary to the clipboard.";
     }
 
     [RelayCommand]
-    private void ClearLog() => EventLog.Clear();
-
-    /// <summary>Rebuilds the topology tree from the current snapshot, mode and search filter.</summary>
-    private void RebuildTree()
-    {
-        RootItems.Clear();
-        if (_snapshot is null)
-        {
-            HasDevices = false;
-            return;
-        }
-
-        string filter = SearchText?.Trim() ?? string.Empty;
-
-        foreach (UsbNode controller in _snapshot.HostControllers)
-        {
-            UsbTreeItem? item = BuildFiltered(controller, filter);
-            if (item is not null)
-            {
-                RootItems.Add(item);
-            }
-        }
-
-        foreach (UsbNode router in _snapshot.Usb4HostRouters)
-        {
-            UsbTreeItem? item = BuildFiltered(router, filter);
-            if (item is not null)
-            {
-                RootItems.Add(item);
-            }
-        }
-
-        AddGroupingViews(_snapshot, filter);
-
-        HasDevices = RootItems.Count > 0;
-    }
-
-    /// <summary>
-    /// Builds a tree item for a node, keeping only nodes that match the filter or have a matching
-    /// descendant. Returns null when nothing in the subtree matches. An empty filter keeps everything.
-    /// </summary>
-    private static UsbTreeItem? BuildFiltered(UsbNode node, string filter)
-    {
-        var children = new List<UsbTreeItem>();
-        foreach (UsbNode child in node.Children)
-        {
-            UsbTreeItem? c = BuildFiltered(child, filter);
-            if (c is not null)
-            {
-                children.Add(c);
-            }
-        }
-
-        bool selfMatches = string.IsNullOrEmpty(filter) || Matches(node, filter);
-        if (!selfMatches && children.Count == 0)
-        {
-            return null;
-        }
-
-        return new UsbTreeItem(node, children);
-    }
-
-    private static bool Matches(UsbNode node, string filter)
-    {
-        if (node.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        string type = UsbDeviceClassifier.FriendlyType(UsbDeviceClassifier.Classify(node));
-        if (type.Contains(filter, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return node.DeviceDescriptor?.Product?.Contains(filter, StringComparison.OrdinalIgnoreCase) == true
-            || node.DeviceDescriptor?.Manufacturer?.Contains(filter, StringComparison.OrdinalIgnoreCase) == true;
-    }
-
-    /// <summary>
-    /// Adds the synthetic grouping sections. Simple mode shows a single "Grouped by connection" root
-    /// (physical ports preferred, else enclosures). Advanced mode shows both the port and enclosure
-    /// groupings separately.
-    /// </summary>
-    private void AddGroupingViews(UsbSnapshot snapshot, string filter)
-    {
-        Dictionary<string, UsbNode> byInstance = snapshot.EnumerateAll()
-            .Where(n => n.InstanceId is not null)
-            .GroupBy(n => n.InstanceId!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-
-        IReadOnlyList<PhysicalPortGroup> ports = snapshot.PhysicalPorts;
-        IReadOnlyList<PhysicalDeviceGroup> devices = snapshot.PhysicalDevices;
-
-        if (IsAdvancedMode)
-        {
-            AddPortGroupRoot(ports, byInstance, filter, $"By Physical Port (grouped by connector) — {ports.Count}");
-            AddDeviceGroupRoot(devices, byInstance, filter, $"Physical Devices (grouped by ContainerId) — {devices.Count}");
-        }
-        else if (ports.Count > 0)
-        {
-            AddPortGroupRoot(ports, byInstance, filter, $"Grouped by connection — {ports.Count} shared port(s)");
-        }
-        else
-        {
-            AddDeviceGroupRoot(devices, byInstance, filter, $"Grouped by connection — {devices.Count} device(s)");
-        }
-    }
-
-    private void AddPortGroupRoot(
-        IReadOnlyList<PhysicalPortGroup> portGroups,
-        Dictionary<string, UsbNode> byInstance,
-        string filter,
-        string rootName)
-    {
-        if (portGroups.Count == 0)
-        {
-            return;
-        }
-
-        var portItems = new List<UsbTreeItem>();
-        foreach (PhysicalPortGroup group in portGroups)
-        {
-            var portNode = new UsbNode
-            {
-                Kind = UsbNodeKind.PhysicalPort,
-                Name = $"{group.Name} — {group.Members.Count} functions ({group.ConfidenceBadge})",
-                InstanceId = group.PortKey,
-            };
-
-            List<UsbTreeItem> members = BuildMemberItems(group.Members, byInstance, filter);
-            if (members.Count == 0 && !string.IsNullOrEmpty(filter) && !group.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            portItems.Add(new UsbTreeItem(portNode, members));
-        }
-
-        if (portItems.Count == 0)
-        {
-            return;
-        }
-
-        var root = new UsbNode { Kind = UsbNodeKind.PhysicalPortRoot, Name = rootName };
-        RootItems.Add(new UsbTreeItem(root, portItems));
-    }
-
-    private void AddDeviceGroupRoot(
-        IReadOnlyList<PhysicalDeviceGroup> groups,
-        Dictionary<string, UsbNode> byInstance,
-        string filter,
-        string rootName)
-    {
-        if (groups.Count == 0)
-        {
-            return;
-        }
-
-        var groupItems = new List<UsbTreeItem>();
-        foreach (PhysicalDeviceGroup group in groups)
-        {
-            var groupNode = new UsbNode
-            {
-                Kind = UsbNodeKind.PhysicalGroup,
-                Name = $"{group.Name} — {group.Members.Count} functions",
-                InstanceId = group.ContainerId,
-            };
-
-            List<UsbTreeItem> members = BuildMemberItems(group.Members, byInstance, filter);
-            if (members.Count == 0 && !string.IsNullOrEmpty(filter) && !group.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            groupItems.Add(new UsbTreeItem(groupNode, members));
-        }
-
-        if (groupItems.Count == 0)
-        {
-            return;
-        }
-
-        var root = new UsbNode { Kind = UsbNodeKind.PhysicalGroupRoot, Name = rootName };
-        RootItems.Add(new UsbTreeItem(root, groupItems));
-    }
-
-    private static List<UsbTreeItem> BuildMemberItems(
-        IEnumerable<PhysicalDeviceMember> members,
-        Dictionary<string, UsbNode> byInstance,
-        string filter)
-    {
-        var items = new List<UsbTreeItem>();
-        foreach (PhysicalDeviceMember member in members)
-        {
-            UsbNode real = member.InstanceId is not null && byInstance.TryGetValue(member.InstanceId, out UsbNode? found)
-                ? found
-                : new UsbNode { Kind = member.Kind, Name = member.Name, InstanceId = member.InstanceId };
-
-            if (!string.IsNullOrEmpty(filter) && !Matches(real, filter))
-            {
-                continue;
-            }
-
-            items.Add(new UsbTreeItem(real, Array.Empty<UsbTreeItem>()));
-        }
-
-        return items;
-    }
-
-    private string BuildStatusSummary(UsbSnapshot snapshot)
-    {
-        string captured = $"Captured {snapshot.CapturedAtUtc.ToLocalTime():HH:mm:ss}";
-        if (IsAdvancedMode)
-        {
-            return $"{snapshot.HostControllers.Count} controller(s), {snapshot.HubCount} hub(s), " +
-                   $"{snapshot.DeviceCount} device(s), {snapshot.Usb4RouterCount} USB4 router(s), " +
-                   $"{snapshot.PhysicalDevices.Count} physical group(s), {snapshot.PhysicalPorts.Count} physical port(s).  " +
-                   captured;
-        }
-
-        int ports = snapshot.PhysicalPorts.Count;
-        string portText = ports > 0 ? $" across {ports} shared port(s)" : string.Empty;
-        return $"{snapshot.DeviceCount} device(s) connected{portText}.  {captured}";
-    }
-
-    partial void OnSelectedItemChanged(UsbTreeItem? value)
-    {
-        RefreshDetails();
-        RefreshManagementSelection();
-    }
-
-    /// <summary>Rebuilds the detail panes for the current selection (also re-run when Advanced toggles).</summary>
-    private void RefreshDetails()
-    {
-        OverviewRows.Clear();
-        PnpRows.Clear();
-        PowerRows.Clear();
-        UsbCRows.Clear();
-        Usb4Rows.Clear();
-        AlsoHereRows.Clear();
-
-        UsbTreeItem? value = SelectedItem;
-        if (value is null)
-        {
-            DescriptorsText = string.Empty;
-            RawText = string.Empty;
-            SelectedTitle = "Select a device";
-            HasSelection = false;
-            HasUsbCData = HasUsb4Data = HasAlsoHereData = false;
-            return;
-        }
-
-        UsbNode node = value.Node;
-        SelectedTitle = node.Name;
-        HasSelection = true;
-
-        foreach (DetailRow row in DetailsBuilder.Overview(node)) OverviewRows.Add(row);
-        foreach (DetailRow row in DetailsBuilder.Storage(node)) OverviewRows.Add(row);
-        foreach (DetailRow row in DetailsBuilder.Pnp(node)) PnpRows.Add(row);
-        foreach (DetailRow row in DetailsBuilder.Power(node)) PowerRows.Add(row);
-        foreach (DetailRow row in DetailsBuilder.UsbC(node)) UsbCRows.Add(row);
-        foreach (DetailRow row in DetailsBuilder.Usb4(node)) Usb4Rows.Add(row);
-        foreach (DetailRow row in DetailsBuilder.AlsoHere(node, _snapshot, IsAdvancedMode)) AlsoHereRows.Add(row);
-
-        HasUsbCData = node.UsbC is { HasAnyData: true };
-        HasUsb4Data = node.Usb4 is { HasAnyData: true };
-        HasAlsoHereData = ComputeHasAlsoHere(node);
-
-        DescriptorsText = DetailsBuilder.Descriptors(node);
-        RawText = DetailsBuilder.Raw(node);
-    }
-
-    private bool ComputeHasAlsoHere(UsbNode node)
+    private async Task SaveSnapshotAsync()
     {
         if (_snapshot is null)
         {
+            return;
+        }
+
+        try
+        {
+            var picker = new FileSavePicker(App.Window.AppWindow.Id)
+            {
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                SuggestedFileName = $"USB snapshot {DateTime.Now:yyyy-MM-dd HHmm}",
+                DefaultFileExtension = ".json",
+            };
+            picker.FileTypeChoices.Add("USB Inspector snapshot", [".json"]);
+            if (await picker.PickSaveFileAsync() is { } file)
+            {
+                await File.WriteAllTextAsync(file.Path, SnapshotExporter.ToJson(_snapshot));
+                ErrorText = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorText = $"The snapshot couldn't be saved: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenSnapshotAsync()
+    {
+        try
+        {
+            var picker = new FileOpenPicker(App.Window.AppWindow.Id) { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+            picker.FileTypeFilter.Add(".json");
+            if (await picker.PickSingleFileAsync() is { } file)
+            {
+                await OpenFileAsync(file.Path);
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorText = $"Windows couldn't show the file picker: {ex.Message}";
+        }
+    }
+
+    /// <summary>Shows a saved snapshot, from this PC or another, in place of the live view. Returns false if it can't be read.</summary>
+    public async Task<bool> OpenFileAsync(string path)
+    {
+        try
+        {
+            UsbSnapshot snapshot = await Task.Run(() => SnapshotExporter.FromJson(File.ReadAllText(path)));
+            _rescan.Stop();
+            _rescanWhenDone = false;
+            _isLeavingFile = false;
+            FileText = $"You're viewing a snapshot of {UsbDeviceNames.ForPc(snapshot)}, saved {TimeText.Format(snapshot.CapturedAtUtc)}.";
+            Notice = null;
+            ErrorText = null;
+            Selection = Selection.ThisPc;
+            Show(snapshot, compareWithPrevious: false);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ErrorText = $"{Path.GetFileName(path)} couldn't be opened: {ex.Message}";
             return false;
         }
+    }
 
-        var port = PhysicalPortGrouper.ComputePortKey(node);
-        if (port is not null && _snapshot.EnumerateAll().Any(n => !ReferenceEquals(n, node)
-                && PhysicalPortGrouper.ComputePortKey(n) is { } c
-                && string.Equals(c.Key, port.Value.Key, StringComparison.OrdinalIgnoreCase)))
+    [RelayCommand]
+    private void RelaunchAsAdmin()
+    {
+        try
         {
-            return true;
+            Process.Start(new ProcessStartInfo { FileName = Environment.ProcessPath!, UseShellExecute = true, Verb = "runas" });
+            Application.Current.Exit();
         }
-
-        string? containerId = node.Pnp?.ContainerId;
-        return UsbSnapshot.IsRealContainerId(containerId)
-            && _snapshot.EnumerateAll().Any(n => !ReferenceEquals(n, node)
-                && string.Equals(n.Pnp?.ContainerId, containerId, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private void OnDeviceChanged(UsbDeviceEvent e)
-    {
-        _dispatcher.TryEnqueue(() =>
+        catch (System.ComponentModel.Win32Exception)
         {
-            EventLog.Insert(0, e.Description);
-            while (EventLog.Count > 200)
-            {
-                EventLog.RemoveAt(EventLog.Count - 1);
-            }
-
-            if (IsBusy) _refreshPending = true;
-            else DebounceRefresh();
-        });
-    }
-
-    private void DebounceRefresh()
-    {
-        _refreshDebounce?.Cancel();
-        _refreshDebounce = new CancellationTokenSource();
-        CancellationToken token = _refreshDebounce.Token;
-
-        _ = Task.Delay(800, token).ContinueWith(t =>
-        {
-            if (!t.IsCanceled)
-            {
-                _dispatcher.TryEnqueue(() =>
-                {
-                    if (RefreshCommand.CanExecute(null))
-                    {
-                        RefreshCommand.Execute(null);
-                    }
-                    else if (IsBusy)
-                    {
-                        _refreshPending = true;
-                    }
-                });
-            }
-        }, TaskScheduler.Default);
-    }
-
-    private static string BuildPowerDeliverySummary(PowerDeliveryInfo? pd)
-    {
-        if (pd is null || !pd.BatteryPresent)
-        {
-            return "No battery/charging information available on this system.";
+            // The user said no to the elevation prompt; carry on as before.
         }
+    }
 
-        string watts = pd.ChargeRateWatts is double w ? $"{w:0.0} W" : "n/a";
-        return $"Charging state: {pd.ChargingState}.  Charge rate: {watts} (reflects USB-C/PD or AC power).";
+    [RelayCommand]
+    private void OpenDeviceManager() => OpenShell("devmgmt.msc");
+
+    [RelayCommand]
+    private void OpenUsbSettings() => OpenShell("ms-settings:usb");
+
+    private void OpenShell(string target)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ErrorText = $"Windows couldn't open that: {ex.Message}";
+        }
     }
 }

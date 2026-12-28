@@ -30,6 +30,7 @@ public static class UsbIoctl
     private const uint USB_GET_HUB_INFORMATION_EX = 277;
     private const uint USB_GET_PORT_CONNECTOR_PROPERTIES = 278;
     private const uint USB_GET_NODE_CONNECTION_INFORMATION_EX_V2 = 279;
+    private const uint USB_GET_NODE_CONNECTION_SUPERSPEEDPLUS_INFORMATION = 289;
 
     // Sent to a USB host controller device object.
     public static readonly uint IOCTL_USB_GET_ROOT_HUB_NAME = Usb(USB_GET_NODE_INFORMATION);
@@ -46,6 +47,7 @@ public static class UsbIoctl
     public static readonly uint IOCTL_USB_GET_PORT_CONNECTOR_PROPERTIES = Usb(USB_GET_PORT_CONNECTOR_PROPERTIES);
     public static readonly uint IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX = Usb(USB_GET_NODE_CONNECTION_INFORMATION_EX);
     public static readonly uint IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2 = Usb(USB_GET_NODE_CONNECTION_INFORMATION_EX_V2);
+    public static readonly uint IOCTL_USB_GET_NODE_CONNECTION_SUPERSPEEDPLUS_INFORMATION = Usb(USB_GET_NODE_CONNECTION_SUPERSPEEDPLUS_INFORMATION);
 
     // ---- USB standard descriptor types (usbspec.h) ----
     public const byte USB_DEVICE_DESCRIPTOR_TYPE = 0x01;

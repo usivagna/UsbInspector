@@ -1,189 +1,138 @@
 # USB Inspector
 
-A native Windows desktop application that discovers and displays **all obtainable USB
-information** on the system using **public Windows APIs**. It shows host controllers, the full
-hub/port topology tree, connected devices, complete USB descriptors, PnP/driver properties,
-power & speed data, **USB Type‑C** information, **USB4** host routers, and **live hot‑plug events**.
+Shows how USB is really wired inside a Windows PC.
 
-Built with **C# WinUI 3** on **.NET 9** (unpackaged desktop app).
+Windows lists one USB-C socket as a USB 2 port on one controller, a USB 3 port on another, and sometimes a
+USB4 port on a third. A laptop with three sockets can show twenty-one ports. USB Inspector works out which
+ports are the same socket and draws the wiring, so you can see where a device is plugged in, what each
+socket can do, and why something is slow or not working.
 
----
+![The Ports page: a wiring diagram from controllers, through Windows' ports, to sockets and devices](docs/ports.png)
 
-## Features
+It is a native desktop app (C#, WinUI 3, .NET 9) that uses only public Windows APIs. It never changes a
+device or its settings. There is nothing to download yet, so [build it](#build-and-run) first.
 
-- **Device management** — a connected USB device/hub inventory with device-type icons and a
-  selectable front/rear port schematic labelled with the PC manufacturer/model reported by Windows.
-  Each selection shows its full controller/hub/port route, manufacturer, model and USB serial,
-  plus each associated storage disk's serial, capacity, read-only status and mounted volumes'
-  drive letters, labels, file systems and capacities. Unavailable data is explicitly unknown.
-- **Topology tree** — USB host controllers → root hubs → hubs/ports → devices, with empty‑port
-  visibility and a warning badge on nodes with issues.
-- **Descriptors** — Device, Configuration, Interface, Endpoint, String (localized), and
-  **BOS / SuperSpeed(+)** capability descriptors, fully parsed.
-- **PnP & Driver** — manufacturer, driver key/version/date/provider, ContainerId, hardware &
-  compatible IDs, location, PDO name, problem codes, plus a **Raw** view listing *every* DEVPKEY
-  property retrieved from the devnode.
-- **Power & Speed** — negotiated link speed (Low/Full/High/SuperSpeed/SuperSpeed+), required
-  current (mA), self‑powered / remote‑wakeup flags, connection status.
-- **USB‑C / Type‑C** — Gen/lane operating & capability flags (from
-  `USB_NODE_CONNECTION_INFORMATION_EX_V2`), **Billboard** alternate modes (e.g. DisplayPort SVIDs),
-  SuperSpeedPlus capability, and system charging state / negotiated charge rate (USB‑PD) via the
-  WinRT battery aggregate. Fields Windows does not expose to user mode are clearly labelled.
-- **USB4** — discovers **USB4 Host Router** devnodes (shown as a top‑level section in the topology
-  tree) and **enumerates each router's PnP/PCIe devnode subtree** (tunnelled xHCI host controllers,
-  PCIe/DisplayPort tunnels and their descendants) via CfgMgr32, so a router is no longer a flat node.
-  When run **as administrator**, it additionally consumes the **USB4 connection‑manager ETW
-  TraceLogging rundown** — the same data source as the Windows **Settings ▸ USB ▸ USB4 hubs and
-  devices** page — to surface full fabric detail: **Domain ID, 7‑byte Topology ID, silicon
-  vendor/product/revision, USB4 version, DP‑IN adapter counts, device vendor/model, unit
-  vendor/product, firmware version and computed link bandwidth** (e.g. "40Gbps/40Gbps, Gen 3, dual
-  lane"), and builds a clean **Host Router → Device Router** topology. Providers:
-  `Microsoft.Windows.USB.USB4.HostRouter` `{575BA31F‑2B45‑58C2‑64FD‑F5DC757B6137}` and
-  `Microsoft.Windows.USB.USB4.DeviceRouter` `{AE795D36‑2B11‑5EFB‑C7E0‑5D552BC55D6C}`. Real‑time ETW
-  requires elevation; **without admin rights the app falls back to the PnP devnode subtree** and shows
-  a clear note. Labels USB4‑class link speeds (20/40 Gbps) and tunnelled USB 3.2 links on devices.
-- **Physical grouping** — logically‑separate USB3/USB4 functions that share one physical
-  device/enclosure or connector are grouped for you. The details pane has a single **"Also here"** tab
-  that lists the other functions sharing the selected device's **physical port** first (USB4 fabric
-  port / ACPI `_PLD` connector token, shown **✓ Confirmed**), then the other functions of the same
-  physical enclosure by Windows **`ContainerId`** (shown **~ Likely**). In Simple mode the topology
-  tree adds one synthetic **"Grouped by connection"** section (port groups preferred, else enclosure
-  groups); Advanced mode shows the port and device groupings separately. The port key is derived from
-  the best available signal, in priority order: **USB4 fabric port** (ETW domain + topology) → **ACPI
-  `_PLD` connector token** (from `DEVPKEY_Device_LocationPaths`) → **location‑path prefix** →
-  **`DEVPKEY_Device_LocationInfo`**; fidelity is firmware‑dependent and each group is labelled with a
-  plain‑language confidence badge.
-- **Simple vs Advanced view** — the app opens in a friendly **Simple** mode: device‑type icons and
-  plain‑language labels/tooltips, empty tabs hidden, and only the tabs relevant to the selected device
-  (Overview, Speed & Power, USB‑C, USB4, "Also here"). Toggle **Advanced** in the toolbar to reveal the
-  technical tabs (**Descriptors**, **Driver**, **Raw**) and raw keys — nothing is removed, just
-  progressively disclosed. A **search box** filters the tree, and **Copy summary** puts a readable
-  plain‑text device report on the clipboard (alongside **Export JSON**).
-- **Live events** — real‑time USB arrival/removal log via `CM_Register_Notification`, with a
-  debounced auto‑refresh.
-- **Export** — save the full snapshot to **JSON** for diagnostics/sharing.
+## How to use it
 
-## Public Windows APIs used
+1. **Read the map.** The app opens on **Ports**. Each line is a port Windows lists, and lines that meet share
+   a socket. The letters are controllers, and devices on the same controller share its bandwidth. On the right
+   is what's plugged in, including everything behind a hub or dock.
+2. **Look closer.** Select a socket to see the ports behind it and how the app worked that out. Select a device
+   for its speed and the speed it is capable of, drive letters, COM ports, power and driver, down to every raw
+   descriptor and property Windows holds.
+3. **Find a device.** Search by name, drive letter, COM port, serial number or USB ID.
+4. **Check USB4.** On a PC with USB4, the **USB4** page shows how fast each link is and what it is carrying, in
+   the spirit of the USB4 domain viewer in Windows Device Portal. This page needs administrator rights for link
+   details.
+5. **Fix a problem.** **Health** says what is wrong and what to do about it. A USB 3 drive running at USB 2
+   speed is a cable problem on one socket and a wrong-socket problem on another, and it tells you which.
+   **Show** takes you to it on the map.
+6. **Name your sockets.** Select a socket and choose **Name it**, so you recognize it next time. The name stays
+   with the socket, whatever you plug into it.
+7. **Keep track and share.** **Devices** lists everything in one table. **Activity** shows what came and went
+   while the app was open, and the USB devices Windows remembers. **Share** copies a plain-text report without
+   serial numbers, or saves a full snapshot to open on another PC. Snapshots include serial numbers, so check
+   who you send them to.
 
-| Area | API |
-| --- | --- |
-| Device/interface enumeration | **SetupAPI** — `SetupDiGetClassDevs`, `SetupDiEnumDeviceInterfaces`, `SetupDiEnumDeviceInfo`, `SetupDiGetDeviceInterfaceDetail` |
-| Device tree & properties | **CfgMgr32** — `CM_Get_Parent/Child/Sibling`, `CM_Get_Device_ID`, `CM_Get_DevNode_Property`, `CM_Get_DevNode_Status` |
-| Hub/port & descriptor queries | **usbioctl / DeviceIoControl** — `IOCTL_USB_GET_ROOT_HUB_NAME`, `..._GET_NODE_INFORMATION`, `..._GET_NODE_CONNECTION_INFORMATION_EX(_V2)`, `..._GET_DESCRIPTOR_FROM_NODE_CONNECTION`, `..._GET_NODE_CONNECTION_NAME`, `..._GET_HUB_INFORMATION_EX` |
-| Supplementary data | **WMI** — `Win32_USBController`, `Win32_USBHub`, `Win32_PnPEntity` |
-| PC model and USB storage | **WMI** — `Win32_ComputerSystem`, `Win32_DiskDrive` → `Win32_DiskPartition` → `Win32_LogicalDisk` associations; **CfgMgr32** ancestry correlates disks to USB nodes; query-only `IOCTL_DISK_IS_WRITABLE` reports write protection |
-| Live events | **CfgMgr32** — `CM_Register_Notification` |
-| USB4 host routers | **SetupAPI / CfgMgr32** — present‑devnode scan (`SetupDiEnumDeviceInfo`) matched by service/class/description, then subtree walk via `CM_Get_Child`/`CM_Get_Sibling`; DEVPKEY properties (Windows publishes no device‑interface GUID for USB4 host routers) |
-| USB4 fabric detail | **ETW TraceLogging rundown** (`Microsoft.Diagnostics.Tracing.TraceEvent`) — real‑time session on the USB4 HostRouter/DeviceRouter providers; same source as Settings "USB4 hubs and devices". **Requires administrator rights.** |
-| Physical grouping | **CfgMgr32** — `DEVPKEY_Device_ContainerId` groups the logically‑separate USB3/USB4 functions of one physical device/enclosure |
-| Physical‑port grouping | **CfgMgr32 / ETW** — `DEVPKEY_Device_LocationPaths` (ACPI `_PLD` connector token, location‑path prefix), `DEVPKEY_Device_LocationInfo`, and USB4 fabric port; firmware‑dependent, labelled by confidence |
-| Charging / USB‑PD | **WinRT** — `Windows.Devices.Power.Battery` |
+![The USB4 page: a host router, the 40 Gbps link to a dock, and the tunnels it carries](docs/usb4.png)
 
-Native interop is generated with **CsWin32** (`Microsoft.Windows.CsWin32`) from the Win32
-metadata; USB IOCTL control codes not present in the metadata are computed from the classic
-`CTL_CODE` macro in `Interop/UsbIoctl.cs`.
+### Try it without the hardware
 
-## Project layout
+[`samples/`](samples) has two made-up snapshots: a laptop with a USB4 dock, and a desktop with several
+faults. Open one with **Share > Open snapshot**, or pass it on the command line.
 
-```
-UsbInspector.sln
- ├─ src/UsbInspector.Core        Class library — all interop, services and models (no UI)
- │   ├─ Interop/                 CsWin32 config + native helpers (IOCTLs, device IO, DEVPKEYs, CfgMgr)
- │   ├─ Models/                  UsbNode, descriptors, PnP props, USB‑C, USB4, snapshot
- │   └─ Services/                Enumeration, topology walk, descriptor reading, WMI, watcher, export
- ├─ src/UsbInspector.App         WinUI 3 app (MVVM) — tree, tabbed details, event log, export
- └─ tests/UsbInspector.Core.Tests  xUnit interop / pipeline smoke tests
-```
+## How ports are matched to sockets
 
-## Requirements
+Evidence is applied from strongest to weakest, and each socket's details say which was used. Ports are never
+joined because their numbers or names look alike.
 
-- Windows 10 version 1809 (10.0.17763) or later
-- .NET 9 SDK
-- The **Windows App SDK 1.x** runtime (installed automatically with Visual Studio; for a clean
-  machine, install the [Windows App Runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads))
+1. **Companion ports.** The hub driver names the other ports that share a connector and says whether it is
+   USB-C. For ports on the PC, Windows takes this from firmware (ACPI `_UPC` and `_PLD`). It works for empty
+   ports and without administrator rights.
+2. **One hub on two ports.** A USB 3 hub is a USB 2 hub and a USB 3 hub in one case. If both halves have the
+   same container ID, their two ports are one socket. Name the socket while the hub is plugged in and the app
+   remembers this after the hub is gone.
+3. **One dock on two buses.** A USB4 dock has the same container ID on its USB side and on the USB4 router,
+   which shows the socket that router serves.
+4. **Power relations.** Windows may tie a USB 3 controller to a USB4 router.
+5. **Nothing else fits.** One USB4 router and one USB-C socket belong together. A USB4 device that matches
+   nothing on the USB side must be in the one USB-C socket that could hold it.
 
-## Build & run
+When that isn't enough, the map says so. **USB4?** on a socket means the PC has USB4 but nothing shows whether
+this socket carries it. *Unconfirmed* ports are ones Windows calls usable only because firmware said nothing
+about them.
+
+### Socket names
+
+Windows can't draw your PC or say where a socket is, so names are the one part you have to fill in. A name can
+include a side of the PC, such as "Near the hinge" on the left.
+
+Names are saved for your Windows account in `%LOCALAPPDATA%\UsbInspector\port-layout.json`. Reports use them;
+snapshots leave them out. Names from earlier versions are kept.
+
+## Limits
+
+- **The map is only as good as the firmware.** Some PCs don't describe their ports, or describe them wrongly.
+  Plugging a USB 3 hub or a USB4 dock into a socket gives the app something else to go on.
+- **USB4 link speeds, ports and tunnels need administrator rights.** Windows only gives them to elevated apps.
+  Everything else works without. The USB4 page has a button to restart as administrator.
+- **Only USB4 that Windows manages is visible.** Older Thunderbolt PCs run it in firmware, so their USB-C
+  sockets show USB 2 and USB 3 only.
+- **Not USB-C doesn't mean USB-A.** Windows says whether a connector is USB-C, and nothing more.
+- **Charging is for the whole PC.** Windows doesn't say which socket a charger is on, or what power contract
+  it agreed.
+- **Milliamps are requests.** A device's figure is the most it says it will draw, not what it is drawing.
+- **Read-only is what the disk reports.** It isn't a write test, and it doesn't cover file permissions.
+- Some virtual machines have no USB controllers, so there is nothing to show.
+
+## Build and run
+
+You need Windows 10 version 1809 or later, the .NET 9 SDK, and the
+[Windows App Runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) 2.x.
 
 ```powershell
-# from the repository root
 dotnet build UsbInspector.sln -c Debug -p:Platform=x64
-
-# run the app
 dotnet run --project src/UsbInspector.App -c Debug -p:Platform=x64
-# or launch the built exe:
-# src/UsbInspector.App/bin/x64/Debug/net9.0-windows10.0.26100.0/win-x64/UsbInspector.App.exe
-```
-
-Run the tests:
-
-```powershell
 dotnet test tests/UsbInspector.Core.Tests -c Debug -p:Platform=x64
 ```
 
-## Administrator rights
+To open a sample directly:
 
-The app runs `asInvoker` (no forced elevation). Some device/configuration **descriptor** IOCTLs
-require the hub to be opened with write access, which may need elevation. When not elevated, the
-app shows an info banner and a **“Restart as Admin”** button; enumeration, topology, PnP
-properties and WMI data still work, but a few descriptors may be unavailable. For the most
-complete data, run as Administrator.
+```powershell
+src/UsbInspector.App/bin/x64/Debug/net9.0-windows10.0.26100.0/win-x64/UsbInspector.App.exe samples/usb4-laptop-with-dock.json
+```
 
-## Set up your USB port map
+### Layout
 
-1. Open **Device management**. Plug a known device into a socket and select it in the connected
-   device list. Compare its serial number and drive letter with the device you intended to use.
-2. Choose **Front**, **Rear**, or **Other**, give the socket a label such as “upper left”, and
-   select **Save port label**. Repeat for the sockets you use. Unlabelled ports remain under
-   **Unassigned / other ports**; the app never guesses physical location from a USB port number.
-3. Select any port card (including empty/error ports) to inspect its full route and details.
-   Refresh and hot-plug scans update the inventory and clear the previous selection to avoid
-   showing a removed drive's details. **Topology & advanced details** retains the original views.
-4. To remove a location, choose **Unassigned**, clear the label and save.
+```
+UsbInspector.sln
+ ├─ src/UsbInspector.Core          Scanning, port mapping and advice. No UI.
+ │   ├─ Interop/                   CsWin32 and hand-written calls into Windows
+ │   ├─ Models/                    What a scan contains, and the sockets worked out from it
+ │   └─ Services/                  Readers, PhysicalTopologyBuilder (the port mapping), HealthAnalyzer
+ ├─ src/UsbInspector.App           WinUI 3 app
+ │   ├─ ViewModels/                What each page shows. Only MainPageViewModel depends on WinUI.
+ │   ├─ Views/                     One file per page
+ │   └─ Controls/                  The wiring lines, socket icons and inspector
+ ├─ samples/                       Made-up snapshots, also used by the tests
+ └─ tests/UsbInspector.Core.Tests
+```
 
-Labels are saved per Windows user in `%LOCALAPPDATA%\UsbInspector\port-layout.json`, keyed by
-machine, controller and hub route rather than by the attached drive. Changing drives does not
-move labels; replacing an identifiable downstream hub does not inherit the old hub's labels.
-If controller/hub identity is unavailable, saving labels is disabled. Recheck labels after
-hardware or firmware changes. USB 2/3 companion logical ports can represent the same physical
-socket; identify and label each observed route yourself.
+### Windows APIs used
 
-**This is a user-configured schematic, not an automatically discovered drawing of your PC.**
-Windows model information does not include chassis artwork, socket positions, or a reliable
-front/rear mapping. Internal devices, internal hubs and external hub ports may all appear.
-The front/rear panels show only your assignments, in enumeration order, not a to-scale layout.
-Model-specific chassis artwork and automatic physical socket placement are not provided.
+| For | API |
+| --- | --- |
+| Controllers and devices | **SetupAPI** and **CfgMgr32** device enumeration, `CM_Get_DevNode_Property` for every `DEVPKEY` |
+| Ports and sockets | `IOCTL_USB_GET_PORT_CONNECTOR_PROPERTIES`, `DEVPKEY_Device_ContainerId`, `DEVPKEY_Device_PhysicalDeviceLocation` |
+| Speeds | `IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2`, `IOCTL_USB_GET_NODE_CONNECTION_SUPERSPEEDPLUS_INFORMATION` |
+| Descriptors | `IOCTL_USB_GET_DESCRIPTOR_FROM_NODE_CONNECTION`, including BOS and Billboard |
+| USB4 | `Usb4HostRouter` and `Usb4DeviceRouter` devices, and the [rundown events](https://learn.microsoft.com/windows-hardware/design/component-guidelines/usb4-tracelogging-rundown-events) that Settings uses |
+| PC model and storage | **WMI**, matched to USB devices by their exact place in the device tree; `IOCTL_DISK_IS_WRITABLE` |
+| Plugging and unplugging | `CM_Register_Notification` |
+| Power | `Windows.Devices.Power.Battery`, `PowerManager`, and the power plan's USB setting |
 
-Disk matching uses exact PnP ancestry, including UASP/SCSI devices, rather than similar names
-or serial numbers. Multi-card readers can expose multiple disks and volumes; each is listed
-separately. No media, unformatted disks, volumes without drive letters, unavailable providers,
-and access restrictions can leave details unavailable. Read-only status is a query result,
-not a write test or a guarantee of file permissions. This panel never formats or copies data.
-The view is a snapshot: refresh and recheck identifiers immediately before acting in another app.
-JSON exports now include the reported PC model and storage details (including serial numbers);
-review them before sharing. User-assigned port labels remain local and are not exported.
-
-## Notes & limitations
-
-- USB **Power Delivery** contract details (raw PDO voltage/current objects) and the physical
-  connector type (Type‑C vs legacy) are **not** exposed to user mode by public Windows APIs; the
-  app surfaces what is available (negotiated speed, alt modes, charge rate) and labels the rest.
-- **USB4** host routers are located by scanning present devnodes (Windows publishes no
-  device‑interface GUID for them); their children are the **PnP/PCIe devnode subtree** (a PnP view,
-  not a USB hub/port tree). The tunnelled USB devices themselves also appear under the tunnelled
-  xHCI host controller in the host‑controller tree (related by ContainerId). **Full USB4 fabric
-  detail** (Domain/Topology IDs, silicon IDs, model/firmware, DP‑IN adapters, computed bandwidth, and
-  the Host Router → Device Router topology) is read from the **USB4 connection‑manager ETW rundown**,
-  which **requires administrator rights**. When not elevated, the app shows a note and keeps the PnP
-  devnode subtree as a fallback. The documented rundown event list is non‑exhaustive, so all payload
-  fields are captured and mapped defensively.
-- **Physical grouping** relies on Windows **`ContainerId`**, which relates the separate devnodes of
-  one physical device/enclosure.
-- **By Physical Port** grouping approximates same‑*connector* identity using ACPI `_PLD` connector
-  tokens / location paths / location info and the USB4 fabric port. ACPI `_PLD/_UPC` is only partially
-  exposed to user mode and is firmware‑dependent, so groupings are **labelled with their confidence**
-  and degrade gracefully to location‑path/location‑info signals when a `_PLD` token is unavailable.
-- On systems with **no USB hardware** (e.g. some cloud VMs) the tree is empty and the status bar
-  reports zero controllers — this is expected.
+Calls are generated with [CsWin32](https://github.com/microsoft/CsWin32). USB control codes missing from its
+metadata are in `Interop/UsbIoctl.cs`.
 
 ## License
 

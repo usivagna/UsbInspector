@@ -1,29 +1,31 @@
-using System.Runtime.InteropServices;
 using Windows.Win32;
 using Windows.Win32.Devices.DeviceAndDriverInstallation;
 using Windows.Win32.Foundation;
 
 namespace UsbInspector.Core.Interop;
 
-/// <summary>A single present devnode discovered via SetupAPI (all classes).</summary>
+/// <summary>A single devnode discovered via SetupAPI.</summary>
 public readonly record struct DeviceInfoInstance(uint DevInst, string InstanceId);
 
 /// <summary>
-/// Enumerates all present devnodes on the system using SetupAPI. Used to locate device kinds
-/// (such as USB4 host routers) that Windows does not expose through a device-interface class GUID.
+/// Enumerates devnodes using SetupAPI. Used for device kinds (such as USB4 host routers) that Windows does
+/// not expose through a device-interface class GUID, and for devices that are no longer connected.
 /// </summary>
 public static class DeviceInfoEnumerator
 {
-    public static unsafe IReadOnlyList<DeviceInfoInstance> EnumerateAllPresent()
+    /// <summary>All connected devices, of every class.</summary>
+    public static IReadOnlyList<DeviceInfoInstance> EnumerateAllPresent()
+        => Enumerate(null, SETUP_DI_GET_CLASS_DEVS_FLAGS.DIGCF_PRESENT | SETUP_DI_GET_CLASS_DEVS_FLAGS.DIGCF_ALLCLASSES);
+
+    /// <summary>Every device Windows remembers for one bus (e.g. "USB"), connected or not.</summary>
+    public static IReadOnlyList<DeviceInfoInstance> EnumerateKnown(string enumerator)
+        => Enumerate(enumerator, SETUP_DI_GET_CLASS_DEVS_FLAGS.DIGCF_ALLCLASSES);
+
+    private static unsafe IReadOnlyList<DeviceInfoInstance> Enumerate(string? enumerator, SETUP_DI_GET_CLASS_DEVS_FLAGS flags)
     {
         var results = new List<DeviceInfoInstance>();
 
-        using SetupDiDestroyDeviceInfoListSafeHandle deviceInfoSet = PInvoke.SetupDiGetClassDevs(
-            null,
-            null,
-            HWND.Null,
-            SETUP_DI_GET_CLASS_DEVS_FLAGS.DIGCF_PRESENT | SETUP_DI_GET_CLASS_DEVS_FLAGS.DIGCF_ALLCLASSES);
-
+        using SetupDiDestroyDeviceInfoListSafeHandle deviceInfoSet = PInvoke.SetupDiGetClassDevs(null, enumerator, HWND.Null, flags);
         if (deviceInfoSet.IsInvalid)
         {
             return results;

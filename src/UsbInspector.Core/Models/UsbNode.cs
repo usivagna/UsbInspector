@@ -31,6 +31,18 @@ public sealed class UsbNode
     public ushort? DeviceAddress { get; set; }
     public UsbSpeed Speed { get; set; } = UsbSpeed.Unknown;
 
+    /// <summary>The fastest speed the attached device says it supports, when that is known to exceed <see cref="Speed"/>.</summary>
+    public UsbSpeed CapableSpeed { get; set; } = UsbSpeed.Unknown;
+
+    /// <summary>For hubs: the symbolic link other ports use to name this hub as a companion.</summary>
+    public string? HubPath { get; set; }
+
+    /// <summary>For anything on a hub port, including empty ports: what the hub driver reports about the port itself.</summary>
+    public UsbPortInfo? Port { get; set; }
+
+    /// <summary>The software functions Windows created for this device.</summary>
+    public List<UsbFunctionInfo> Functions { get; } = new();
+
     public UsbDeviceDescriptorInfo? DeviceDescriptor { get; set; }
     public List<UsbConfigurationDescriptorInfo> Configurations { get; } = new();
     public List<UsbStringDescriptorInfo> StringDescriptors { get; } = new();

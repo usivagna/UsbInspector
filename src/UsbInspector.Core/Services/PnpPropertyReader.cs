@@ -41,7 +41,30 @@ public static class PnpPropertyReader
             LocationPaths = DevProp.GetStringList(devInst, PInvoke.DEVPKEY_Device_LocationPaths),
             IsPresent = DevProp.GetBoolean(devInst, PInvoke.DEVPKEY_Device_IsPresent),
             ProblemCode = DevProp.GetUInt32(devInst, PInvoke.DEVPKEY_Device_ProblemCode),
+            IsPartOfComputer = DevProp.GetBoolean(devInst, PInvoke.DEVPKEY_Device_InLocalMachineContainer),
+            FirmwareName = DevProp.GetString(devInst, PInvoke.DEVPKEY_Device_BiosDeviceName),
+            DriverStack = DevProp.GetStringList(devInst, PInvoke.DEVPKEY_Device_Stack),
+            DriverInf = DevProp.GetString(devInst, PInvoke.DEVPKEY_Device_DriverInfPath),
+            UpperFilters = DevProp.GetStringList(devInst, PInvoke.DEVPKEY_Device_UpperFilters),
+            LowerFilters = DevProp.GetStringList(devInst, PInvoke.DEVPKEY_Device_LowerFilters),
+            FirstInstalled = DevProp.GetDate(devInst, PInvoke.DEVPKEY_Device_FirstInstallDate),
+            LastArrived = DevProp.GetDate(devInst, PInvoke.DEVPKEY_Device_LastArrivalDate),
+            RelatedDevices = DevProp.GetStringList(devInst, PInvoke.DEVPKEY_Device_PowerRelations)
+                .Concat(DevProp.GetStringList(devInst, PInvoke.DEVPKEY_Device_DependencyProviders))
+                .Concat(DevProp.GetStringList(devInst, PInvoke.DEVPKEY_Device_DependencyDependents))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
         };
+
+        if (DevProp.TryGet(devInst, PInvoke.DEVPKEY_Device_PhysicalDeviceLocation, out _, out byte[] location))
+        {
+            props.PhysicalLocation = PhysicalLocation.Decode(location);
+        }
+
+        if (DevProp.TryGet(devInst, PInvoke.DEVPKEY_Device_PowerData, out _, out byte[] power))
+        {
+            props.PowerState = DecodePowerState(power);
+        }
 
         (CM_DEVNODE_STATUS_FLAGS Status, CM_PROB Problem)? status = CmDevice.GetStatus(devInst);
         if (status is { } s)
@@ -57,6 +80,12 @@ public static class PnpPropertyReader
         ReadAllKeys(devInst, props);
         return props;
     }
+
+    /// <summary>CM_POWER_DATA.PD_MostRecentPowerState: 1 = D0 … 4 = D3; 0 means not reported.</summary>
+    public static string? DecodePowerState(ReadOnlySpan<byte> powerData)
+        => powerData.Length >= 8 && BitConverter.ToInt32(powerData.Slice(4, 4)) is >= 1 and <= 4 and int state
+            ? $"D{state - 1}"
+            : null;
 
     private static unsafe void ReadAllKeys(uint devInst, PnpDeviceProperties props)
     {

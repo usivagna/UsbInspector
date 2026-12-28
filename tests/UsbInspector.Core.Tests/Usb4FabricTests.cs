@@ -36,32 +36,36 @@ public class Usb4FabricTests
         Assert.Equal(new byte[] { 1, 0, 0, 0, 0, 0, 0 }, parent2);
     }
 
-    [Fact]
-    public void ComputeBandwidthMapsGen3DualLaneTo40Gbps()
-    {
-        // Gen 3 (bit 0x2), bonded => 40 Gbps.
-        Usb4Fabric.LinkBandwidth? bw = Usb4Fabric.ComputeBandwidth(0x2, 0x2, laneBonded: true);
-        Assert.NotNull(bw);
-        Assert.Equal(40, bw!.Value.Gbps);
-        Assert.Equal(3, bw.Value.Generation);
-        Assert.Equal(2, bw.Value.Lanes);
-        Assert.Contains("Gen 3", bw.Value.Label);
-        Assert.Contains("dual", bw.Value.Label);
-    }
+    [Theory]
+    [InlineData(0x8, 0x1, false, 10, 2, 1)]
+    [InlineData(0x4, 0x2, true, 40, 3, 2)]
+    [InlineData(0x2, 0x2, true, 80, 4, 2)]
+    public void ComputeBandwidthReadsTheOneHotSpeedField(byte speed, byte width, bool bonded, double gbps, int generation, int lanes)
+        => Assert.Equal(new Usb4Fabric.LinkBandwidth(gbps, gbps, generation, lanes), Usb4Fabric.ComputeBandwidth(speed, width, bonded));
+
+    [Theory]
+    [InlineData(0x4, true)] // the PC's port sends on three lanes
+    [InlineData(0x8, false)] // the same link seen from the device: it receives on three
+    public void ComputeBandwidthKnowsWhichWayAnAsymmetricLinkIsWider(byte width, bool isDownstreamPort)
+        => Assert.Equal(new Usb4Fabric.LinkBandwidth(120, 40, 4, 4), Usb4Fabric.ComputeBandwidth(0x2, width, true, isDownstreamPort));
+
+    [Theory]
+    [InlineData(0xC, 0x3, 40.0)] // Gen 2 and 3, one lane or two
+    [InlineData(0xE, 0x3, 80.0)]
+    [InlineData(0x8, 0x1, 10.0)]
+    [InlineData(0x0, 0x0, null)]
+    public void SupportedSpeedIsTheFastestTheMasksAllow(byte speeds, byte widths, double? expected)
+        => Assert.Equal(expected, Usb4Fabric.SupportedGbps(speeds, widths));
+
+    [Theory]
+    [InlineData(0x40, "USB4 2.0")]
+    [InlineData(0x10, "Thunderbolt 3")]
+    public void VersionByteTellsUsb4FromThunderbolt(byte version, string expected)
+        => Assert.Equal(expected, Usb4Fabric.DescribeVersion(version));
 
     [Fact]
-    public void ComputeBandwidthMapsGen2SingleLaneAndUnknown()
-    {
-        Usb4Fabric.LinkBandwidth? gen2 = Usb4Fabric.ComputeBandwidth(0x1, 0x1, laneBonded: false);
-        Assert.NotNull(gen2);
-        Assert.Equal(10, gen2!.Value.Gbps);
-        Assert.Equal(2, gen2.Value.Generation);
-        Assert.Equal(1, gen2.Value.Lanes);
-
-        // No speed bits => not computable.
-        Assert.Null(Usb4Fabric.ComputeBandwidth(0x0, 0x0, laneBonded: false));
-    }
-
+    public void ComputeBandwidthIsUnknownWithoutALink()
+        => Assert.Null(Usb4Fabric.ComputeBandwidth(0x0, 0x0, laneBonded: false));
     [Fact]
     public void RundownReaderIsGracefulWhenNotElevated()
     {
@@ -102,7 +106,7 @@ public class Usb4FabricTests
         hostInfo.Fields["DeviceInstancePath"] = "ACPI\\NVDA8100\\2";
         hostInfo.Fields["VendorId"] = "0x0955";
         hostInfo.Fields["ProductId"] = "0x1372";
-        hostInfo.Fields["USB4Version"] = "1.0";
+        hostInfo.Fields["RouterUSB4Version"] = "32";
         data.Events.Add(hostInfo);
 
         var devInfo = new Usb4Event
@@ -114,7 +118,7 @@ public class Usb4FabricTests
         };
         devInfo.Fields["AsciiVendorName"] = "Microsoft";
         devInfo.Fields["AsciiModelName"] = "Surface Thunderbolt(TM) 4 Dock";
-        devInfo.Fields["DeviceFirmwareVersion"] = "40.1";
+        devInfo.Fields["DeviceFirmwareVersion"] = "10241";
         data.Events.Add(devInfo);
 
         var port = new Usb4Event
@@ -124,23 +128,23 @@ public class Usb4FabricTests
             TopologyId = new byte[] { 1, 0, 0, 0, 0, 0, 0 },
         };
         port.Fields["IsDFP"] = "False";
-        port.Fields["CurrentLinkSpeed"] = "2";
+        port.Fields["CurrentLinkSpeed"] = "4";
         port.Fields["NegotiatedLinkWidth"] = "2";
         port.Fields["LaneBonded"] = "True";
         data.Events.Add(port);
 
-        new Usb4FabricEnricher().Enrich(new[] { host }, data, new List<string>());
+        new Usb4FabricEnricher().Enrich(new[] { host }, data);
 
         Assert.Equal((uint)0x202, host.Usb4!.DomainId);
         Assert.Equal("0:0:0:0:0:0:0", host.Usb4.TopologyId);
         Assert.Equal((ushort)0x0955, host.Usb4.SiliconVendorId);
-        Assert.Equal("1.0", host.Usb4.Usb4Version);
+        Assert.Equal("USB4 1.0", host.Usb4.Usb4Version);
 
         UsbNode? deviceRouter = host.Children.FirstOrDefault(c => c.Kind == UsbNodeKind.Usb4DeviceRouter);
         Assert.NotNull(deviceRouter);
         Assert.Equal("Microsoft", deviceRouter!.Usb4!.AsciiVendorName);
         Assert.Equal("Surface Thunderbolt(TM) 4 Dock", deviceRouter.Usb4.AsciiModelName);
-        Assert.Equal("40.1", deviceRouter.Usb4.FirmwareVersion);
+        Assert.Equal("0x2801", deviceRouter.Usb4.FirmwareVersion);
         Assert.Equal(40, deviceRouter.Usb4.CurrentBandwidthDownGbps);
         Assert.Equal(3, deviceRouter.Usb4.LinkGeneration);
         Assert.True(deviceRouter.Usb4.LanesBonded);
@@ -157,87 +161,56 @@ public class Usb4FabricTests
         };
         var data = new Usb4RundownData { RequiresElevation = true };
 
-        new Usb4FabricEnricher().Enrich(new[] { host }, data, new List<string>());
+        new Usb4FabricEnricher().Enrich(new[] { host }, data);
 
         Assert.True(host.Usb4!.FabricDetailRequiresElevation);
         Assert.Empty(host.Children);
     }
-}
 
-public class PhysicalPortTests
-{
     [Fact]
-    public void ConnectorPrefixDropsFinalSegment()
+    public void EachHostRouterGetsItsOwnDomain()
     {
-        string? key = PortLocation.ConnectorPrefix(new[] { "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)#USB(2)" });
-        Assert.Equal("PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)", key);
+        UsbNode first = Usb.Usb4Router("FIRST");
+        UsbNode second = Usb.Usb4Router("SECOND");
+        UsbNode silent = Usb.Usb4Router("SILENT");
+        second.Children[0].InstanceId = @"USB4\ROOT\2";
+        first.Children[0].InstanceId = @"USB4\ROOT\1";
+        var data = new Usb4RundownData();
+        data.Events.Add(new() { EventName = "DeviceRouterInformation", DomainId = 0x2, TopologyId = new byte[7], DeviceInstancePath = @"USB4\ROOT\2" });
+        data.Events.Add(new() { EventName = "DeviceRouterInformation", DomainId = 0x1, TopologyId = new byte[7], DeviceInstancePath = @"USB4\ROOT\1" });
 
-        Assert.Null(PortLocation.ConnectorPrefix(null));
-        Assert.Null(PortLocation.ConnectorPrefix(new[] { "" }));
+        new Usb4FabricEnricher().Enrich([first, second, silent], data);
+
+        Assert.Equal([0x1u, 0x2u, null], new[] { first, second, silent }.Select(r => r.Usb4!.DomainId));
     }
 
-    [Fact]
-    public void AcpiConnectorTokenExtractsAcpiSegment()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EventsAboutAWholeDomainDoNotHideItsPorts(bool domainEventsFirst)
     {
-        string? token = PortLocation.AcpiConnectorToken(new[] { "ACPI(_SB_)#ACPI(PCI0)#PCI(1400)" });
-        Assert.Equal("ACPI:_SB_", token);
-        Assert.Null(PortLocation.AcpiConnectorToken(new[] { "PCIROOT(0)#PCI(1400)" }));
-    }
+        // These carry a domain ID but no topology ID, and may come before or after the root router's own events.
+        Usb4Event hostInfo = new() { EventName = "HostRouterInformationPci", DomainId = 0x7, DeviceInstancePath = @"PCI\HOST" };
+        hostInfo.Fields["RevisionId"] = "4";
+        Usb4Event[] aboutDomain = [hostInfo, new() { EventName = "DomainSleepInformation", DomainId = 0x7 }];
+        Usb4Event port = new() { EventName = "PortInformation", DomainId = 0x7, TopologyId = new byte[7] };
+        port.Fields["IsDFP"] = "True";
+        port.Fields["Lane0AdapterNumber"] = "1";
+        var data = new Usb4RundownData();
+        data.Events.AddRange(domainEventsFirst ? [.. aboutDomain, port] : [port, .. aboutDomain]);
+        UsbNode host = Usb.Usb4Router("HOST");
 
-    [Fact]
-    public void ComputePortKeyPrefersUsb4FabricPort()
-    {
-        var node = new UsbNode
-        {
-            Kind = UsbNodeKind.Usb4DeviceRouter,
-            Usb4 = new Usb4Info { DomainId = 0x202, TopologyId = "1:0:0:0:0:0:0" },
-            Pnp = new PnpDeviceProperties { LocationPaths = new[] { "ACPI(_SB_)#PCI(1400)" } },
-        };
+        // A second router proves the domain is matched by name rather than by being the only candidate.
+        new Usb4FabricEnricher().Enrich([Usb.Usb4Router("OTHER"), host], data);
 
-        var computed = PhysicalPortGrouper.ComputePortKey(node);
-        Assert.NotNull(computed);
-        Assert.Equal(PortGroupSource.Usb4FabricPort, computed!.Value.Source);
-        Assert.Equal("USB4:202:1:0:0:0:0:0:0", computed.Value.Key);
-    }
-
-    [Fact]
-    public void BuildPhysicalPortGroupsClustersSharedConnector()
-    {
-        var snapshot = new UsbSnapshot();
-
-        // Two functions sharing the same location-path prefix (same connector).
-        var controller = new UsbNode { Kind = UsbNodeKind.HostController, Name = "xHCI", InstanceId = "X" };
-        controller.Children.Add(new UsbNode
-        {
-            Kind = UsbNodeKind.Device,
-            Name = "USB3 function",
-            InstanceId = "A",
-            Pnp = new PnpDeviceProperties { LocationPaths = new[] { "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(1)" } },
-        });
-        snapshot.HostControllers.Add(controller);
-
-        var router = new UsbNode
-        {
-            Kind = UsbNodeKind.Usb4HostRouter,
-            Name = "USB4 function",
-            InstanceId = "B",
-            Pnp = new PnpDeviceProperties { LocationPaths = new[] { "PCIROOT(0)#PCI(1400)#USBROOT(0)#USB(2)" } },
-        };
-        snapshot.Usb4HostRouters.Add(router);
-
-        IReadOnlyList<PhysicalPortGroup> groups = snapshot.BuildPhysicalPortGroups();
-
-        Assert.Single(groups);
-        Assert.Equal(2, groups[0].Members.Count);
-        Assert.Equal(PortGroupSource.LocationPathPrefix, groups[0].Source);
+        Assert.Equal((0x7u, 4u), (host.Usb4!.DomainId, host.Usb4.SiliconRevision));
+        Assert.Equal(1, Assert.Single(host.Usb4.Ports).Lane0Adapter);
     }
 
     [Fact]
     public void ExportIncludesPhysicalPorts()
     {
-        var snapshot = new UsbSnapshot();
-        string json = SnapshotExporter.ToJson(snapshot);
-        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        using var doc = System.Text.Json.JsonDocument.Parse(SnapshotExporter.ToJson(new UsbSnapshot()));
         Assert.True(doc.RootElement.TryGetProperty("PhysicalPorts", out _));
     }
 }

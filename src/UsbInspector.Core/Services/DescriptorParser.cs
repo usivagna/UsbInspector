@@ -34,7 +34,7 @@ public static class DescriptorParser
     /// Parses a full configuration descriptor blob (the 9-byte config header followed by all
     /// interface, endpoint and class-specific descriptors up to wTotalLength).
     /// </summary>
-    public static UsbConfigurationDescriptorInfo? ParseConfiguration(ReadOnlySpan<byte> data)
+    public static UsbConfigurationDescriptorInfo? ParseConfiguration(ReadOnlySpan<byte> data, bool isAtUsb3Speed = false)
     {
         if (data.Length < 9 || data[1] != UsbIoctl.USB_CONFIGURATION_DESCRIPTOR_TYPE)
         {
@@ -51,6 +51,7 @@ public static class DescriptorParser
             ConfigurationStringIndex = data[6],
             Attributes = data[7],
             MaxPowerRaw = data[8],
+            MilliAmpsPerStep = isAtUsb3Speed ? 8 : 2,
         };
 
         UsbInterfaceDescriptorInfo? currentInterface = null;
@@ -138,6 +139,53 @@ public static class DescriptorParser
         return result;
     }
 
+    /// <summary>
+    /// Parses the alternate modes a Billboard capability advertises. bmConfigured (offset 8) holds two bits
+    /// per mode describing whether it was entered; the mode array starts at offset 44.
+    /// </summary>
+    public static List<UsbAltModeInfo> ParseBillboard(ReadOnlySpan<byte> raw)
+    {
+        const int stateOffset = 8;
+        const int modesOffset = 44;
+        const int modeSize = 4;
+        var modes = new List<UsbAltModeInfo>();
+        int count = raw.Length > 4 ? raw[4] : 0;
+        for (int i = 0; i < count; i++)
+        {
+            int offset = modesOffset + (i * modeSize);
+            if (offset + modeSize > raw.Length)
+            {
+                break;
+            }
+
+            ushort svid = (ushort)(raw[offset] | (raw[offset + 1] << 8));
+            int state = (raw[stateOffset + (i / 4)] >> (i % 4 * 2)) & 0x3;
+            modes.Add(new UsbAltModeInfo
+            {
+                SVID = svid,
+                Index = raw[offset + 2],
+                Name = AlternateModeName(svid),
+                State = state switch
+                {
+                    1 => "Not attempted",
+                    2 => "Tried, but failed",
+                    3 => UsbAltModeInfo.Working,
+                    _ => "Failed for an unspecified reason",
+                },
+            });
+        }
+
+        return modes;
+    }
+
+    private static string? AlternateModeName(ushort svid) => svid switch
+    {
+        0xFF01 => "DisplayPort",
+        0xFF02 => "MHL",
+        0x8087 => "Thunderbolt 3",
+        _ => null,
+    };
+
     private static string CapabilityName(byte type) => type switch
     {
         UsbIoctl.USB_DEVICE_CAPABILITY_WIRELESS_USB => "Wireless USB",
@@ -158,7 +206,7 @@ public static class DescriptorParser
         switch (type)
         {
             case UsbIoctl.USB_DEVICE_CAPABILITY_SUPERSPEED_USB when raw.Length >= 10:
-                int speeds = raw[6] | (raw[7] << 8);
+                int speeds = raw[4] | (raw[5] << 8);
                 var supported = new List<string>();
                 if ((speeds & 0x01) != 0) supported.Add("Low");
                 if ((speeds & 0x02) != 0) supported.Add("Full");

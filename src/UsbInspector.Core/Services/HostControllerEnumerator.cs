@@ -62,7 +62,15 @@ public sealed class HostControllerEnumerator
             Kind = UsbNodeKind.RootHub,
             Name = "Root Hub",
             IsHub = true,
+            HubPath = rootHubName,
         };
+        if (_pnpIndex.ResolveHub(rootHubName) is uint hubDevInst)
+        {
+            rootHub.DevInst = hubDevInst;
+            rootHub.Pnp = PnpPropertyReader.Read(hubDevInst);
+            rootHub.InstanceId = rootHub.Pnp.InstanceId;
+        }
+
         controller.Children.Add(rootHub);
 
         _walker.WalkHub(rootHub, rootHubName);

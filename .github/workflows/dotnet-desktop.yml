@@ -44,8 +44,11 @@ jobs:
       with:
         dotnet-version: 9.0.x
 
+    # Release turns on ReadyToRun, which needs packages that a Debug restore doesn't fetch.
     - name: Restore the solution
-      run: dotnet restore $env:Solution_Name -p:Platform=$env:Build_Platform
+      run: dotnet restore $env:Solution_Name -p:Platform=$env:Build_Platform -p:Configuration=$env:Configuration
+      env:
+        Configuration: ${{ matrix.configuration }}
 
     - name: Build the solution
       run: dotnet build $env:Solution_Name --no-restore -c $env:Configuration -p:Platform=$env:Build_Platform

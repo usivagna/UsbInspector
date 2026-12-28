@@ -54,7 +54,7 @@ public sealed class DescriptorReader
         return data is null ? null : DescriptorParser.ParseDevice(data);
     }
 
-    public UsbConfigurationDescriptorInfo? ReadConfiguration(uint connectionIndex, byte configIndex)
+    public UsbConfigurationDescriptorInfo? ReadConfiguration(uint connectionIndex, byte configIndex, bool isAtUsb3Speed)
     {
         // First read the 9-byte header to learn wTotalLength.
         byte[]? header = GetDescriptor(connectionIndex, UsbIoctl.USB_CONFIGURATION_DESCRIPTOR_TYPE, configIndex, 0, 9);
@@ -66,11 +66,11 @@ public sealed class DescriptorReader
         int totalLength = header[2] | (header[3] << 8);
         if (totalLength <= 9)
         {
-            return DescriptorParser.ParseConfiguration(header);
+            return DescriptorParser.ParseConfiguration(header, isAtUsb3Speed);
         }
 
         byte[]? full = GetDescriptor(connectionIndex, UsbIoctl.USB_CONFIGURATION_DESCRIPTOR_TYPE, configIndex, 0, totalLength);
-        return DescriptorParser.ParseConfiguration(full ?? header);
+        return DescriptorParser.ParseConfiguration(full ?? header, isAtUsb3Speed);
     }
 
     /// <summary>Returns the list of language IDs the device supports (string descriptor index 0).</summary>

@@ -18,6 +18,19 @@ public sealed class NodeConnection
     public UsbDeviceDescriptorInfo? DeviceDescriptor { get; init; }
 }
 
+/// <summary>Protocol and SuperSpeed bits from USB_NODE_CONNECTION_INFORMATION_EX_V2.</summary>
+public readonly record struct NodeConnectionV2(uint Protocols, uint Flags)
+{
+    public bool SupportsUsb1 => (Protocols & 0x1) != 0;
+    public bool SupportsUsb2 => (Protocols & 0x2) != 0;
+    public bool SupportsUsb3 => (Protocols & 0x4) != 0;
+
+    public bool IsAtSuperSpeed => (Flags & 0x1) != 0;
+    public bool IsSuperSpeedCapable => (Flags & 0x2) != 0;
+    public bool IsAtSuperSpeedPlus => (Flags & 0x4) != 0;
+    public bool IsSuperSpeedPlusCapable => (Flags & 0x8) != 0;
+}
+
 /// <summary>Low-level IOCTL queries issued against an open USB hub handle.</summary>
 public static unsafe class HubQueries
 {
@@ -89,24 +102,112 @@ public static unsafe class HubQueries
         }
     }
 
-    /// <summary>Reads USB 3.x lane/gen operating flags for a port, if available.</summary>
-    public static USB_NODE_CONNECTION_INFORMATION_EX_V2_FLAGS? GetNodeConnectionV2Flags(SafeFileHandle hub, uint port)
+    /// <summary>
+    /// Reads the protocols a port supports and the attached device's SuperSpeed state. This is the only
+    /// query that reveals SuperSpeed: the older one reports USB 3 devices as High Speed.
+    /// </summary>
+    public static NodeConnectionV2? GetNodeConnectionV2(SafeFileHandle hub, uint port)
     {
-        int size = sizeof(USB_NODE_CONNECTION_INFORMATION_EX_V2);
-        var buffer = new byte[size];
-        BitConverter.TryWriteBytes(buffer.AsSpan(0, 4), port);            // ConnectionIndex
-        BitConverter.TryWriteBytes(buffer.AsSpan(4, 4), (uint)size);      // Length
+        const uint usb1AndUsb2AndUsb3 = 0x7;
+        var buffer = new byte[16];
+        BitConverter.TryWriteBytes(buffer.AsSpan(0, 4), port);                 // ConnectionIndex
+        BitConverter.TryWriteBytes(buffer.AsSpan(4, 4), (uint)buffer.Length);  // Length
 
-        if (!NativeDevice.Control(hub, UsbIoctl.IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2, buffer, out _))
+        // SupportedUsbProtocols is in/out: the caller must say which protocols it understands,
+        // otherwise the hub driver rejects the request with ERROR_INVALID_PARAMETER.
+        BitConverter.TryWriteBytes(buffer.AsSpan(8, 4), usb1AndUsb2AndUsb3);
+
+        return NativeDevice.Control(hub, UsbIoctl.IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2, buffer, out _)
+            ? new NodeConnectionV2(BitConverter.ToUInt32(buffer, 8), BitConverter.ToUInt32(buffer, 12))
+            : null;
+    }
+
+    /// <summary>Reads the negotiated SuperSpeedPlus rate in Gbps (Windows 10 1809+), or null when unavailable.</summary>
+    public static double? GetSuperSpeedPlusGbps(SafeFileHandle hub, uint port)
+    {
+        var buffer = new byte[24];
+        BitConverter.TryWriteBytes(buffer.AsSpan(0, 4), port);
+        BitConverter.TryWriteBytes(buffer.AsSpan(4, 4), (uint)buffer.Length);
+        if (!NativeDevice.Control(hub, UsbIoctl.IOCTL_USB_GET_NODE_CONNECTION_SUPERSPEEDPLUS_INFORMATION, buffer, out _))
         {
             return null;
         }
 
-        fixed (byte* p = buffer)
+        double gbps = Math.Max(
+            SublinkGbps(BitConverter.ToUInt32(buffer, 8), BitConverter.ToUInt32(buffer, 12)),
+            SublinkGbps(BitConverter.ToUInt32(buffer, 16), BitConverter.ToUInt32(buffer, 20)));
+        return gbps > 0 ? gbps : null;
+    }
+
+    /// <summary>
+    /// Decodes a bmSublinkSpeedAttr value: per-lane speed is a mantissa (bits 16-31) scaled by
+    /// 1000^exponent (bits 4-5); the lane count is zero-based.
+    /// </summary>
+    public static double SublinkGbps(uint attribute, uint zeroBasedLaneCount)
+    {
+        uint mantissa = attribute >> 16;
+        int exponent = (int)((attribute >> 4) & 0x3);
+        return mantissa * Math.Pow(1000, exponent) / 1e9 * (zeroBasedLaneCount + 1);
+    }
+
+    /// <summary>
+    /// Reads what kind of connector a port has and which other logical ports share it. Works for empty
+    /// ports and without administrator rights, so it is the basis of the physical port map.
+    /// </summary>
+    public static UsbPortInfo? GetPortInfo(SafeFileHandle hub, uint port, NodeConnectionV2? v2)
+    {
+        const int maxCompanions = 16;
+        UsbPortInfo? info = null;
+        for (ushort index = 0; index < maxCompanions; index++)
         {
-            var info = (USB_NODE_CONNECTION_INFORMATION_EX_V2*)p;
-            return info->Flags;
+            var buffer = new byte[2048];
+            BitConverter.TryWriteBytes(buffer.AsSpan(0, 4), port);     // ConnectionIndex
+            BitConverter.TryWriteBytes(buffer.AsSpan(12, 2), index);   // CompanionIndex
+            if (!NativeDevice.Control(hub, UsbIoctl.IOCTL_USB_GET_PORT_CONNECTOR_PROPERTIES, buffer, out _))
+            {
+                break;
+            }
+
+            info ??= ParsePortProperties(BitConverter.ToUInt32(buffer, 8));
+            if (ParseCompanion(buffer) is not { } companion)
+            {
+                break;
+            }
+
+            info.Companions.Add(companion);
         }
+
+        if (info is not null && v2 is { } protocols)
+        {
+            info.SupportsUsb1 = protocols.SupportsUsb1;
+            info.SupportsUsb2 = protocols.SupportsUsb2;
+            info.SupportsUsb3 = protocols.SupportsUsb3;
+        }
+
+        return info;
+    }
+
+    public static UsbPortInfo ParsePortProperties(uint properties) => new()
+    {
+        IsUserConnectable = (properties & 0x1) != 0,
+        IsDebugCapable = (properties & 0x2) != 0,
+        HasMultipleCompanions = (properties & 0x4) != 0,
+        IsTypeC = (properties & 0x8) != 0,
+    };
+
+    /// <summary>Parses the companion fields of USB_PORT_CONNECTOR_PROPERTIES; port 0 means "no more companions".</summary>
+    public static UsbCompanionPort? ParseCompanion(ReadOnlySpan<byte> buffer)
+    {
+        const int nameOffset = 16;
+        ushort companionPort = BitConverter.ToUInt16(buffer.Slice(14, 2));
+        if (companionPort == 0)
+        {
+            return null;
+        }
+
+        string hubPath = Encoding.Unicode.GetString(buffer[nameOffset..]);
+        int end = hubPath.IndexOf('\0');
+        return new UsbCompanionPort(end >= 0 ? hubPath[..end] : hubPath, companionPort);
     }
 
     public static string? GetExternalHubName(SafeFileHandle hub, uint port)

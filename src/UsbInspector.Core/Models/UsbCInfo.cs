@@ -1,56 +1,36 @@
 namespace UsbInspector.Core.Models;
 
 /// <summary>
-/// USB Type-C / Power Delivery information for a device or connector, assembled from the
-/// public surfaces Windows exposes (UCM connectors, EX_V2 speed flags, BOS Billboard/SSP
-/// capabilities, and OS battery/charging state).
+/// USB Type-C information for a connected device: whether it sits on a Type-C socket (reported by the
+/// hub driver) and which alternate modes it advertises through a Billboard capability.
 /// </summary>
 public sealed class UsbCInfo
 {
-    /// <summary>True if the device/connector is known to be a USB Type-C connector.</summary>
     public bool IsTypeCConnector { get; set; }
 
-    public string? ConnectorPartner { get; set; }
-    public string? DataRole { get; set; }
-    public string? PowerRole { get; set; }
-
-    /// <summary>Highest negotiated USB signalling speed (e.g. "Gen 2x2 (20 Gbps)").</summary>
-    public string? NegotiatedLinkSpeed { get; set; }
-
-    /// <summary>Lane/gen capabilities reported by USB_NODE_CONNECTION_INFORMATION_EX_V2.</summary>
-    public List<string> SupportedLinkModes { get; } = new();
-
-    /// <summary>Alternate modes advertised via the USB Billboard capability (e.g. DisplayPort).</summary>
-    public List<UsbAltModeInfo> AlternateModes { get; } = new();
-
-    public bool SupportsSuperSpeedPlus { get; set; }
+    /// <summary>
+    /// True when the device exposes a Billboard capability. Accessories do this to explain an alternate
+    /// mode (such as DisplayPort) that the socket or cable did not enter.
+    /// </summary>
     public bool HasBillboardCapability { get; set; }
 
-    /// <summary>Negotiated charging power in watts, where the OS exposes it; otherwise null.</summary>
-    public double? PowerDeliveryWatts { get; set; }
-    public string? ChargingState { get; set; }
+    public List<UsbAltModeInfo> AlternateModes { get; } = new();
 
-    /// <summary>Human-readable notes about data that Windows does not expose to user mode.</summary>
-    public List<string> Limitations { get; } = new();
-
-    public bool HasAnyData =>
-        IsTypeCConnector
-        || NegotiatedLinkSpeed is not null
-        || SupportedLinkModes.Count > 0
-        || AlternateModes.Count > 0
-        || SupportsSuperSpeedPlus
-        || HasBillboardCapability
-        || PowerDeliveryWatts is not null
-        || ChargingState is not null;
+    public bool HasAnyData => IsTypeCConnector || HasBillboardCapability || AlternateModes.Count > 0;
 }
 
 /// <summary>A single USB-C alternate mode advertised by a Billboard device.</summary>
 public sealed class UsbAltModeInfo
 {
+    /// <summary>The <see cref="State"/> of a mode that was entered successfully.</summary>
+    public const string Working = "Working";
+
     public ushort SVID { get; init; }
-    public uint AlternateModeVdo { get; init; }
     public byte Index { get; init; }
     public string? Name { get; set; }
+
+    /// <summary>What happened when the mode was negotiated, in plain words.</summary>
+    public string? State { get; set; }
 
     public string SvidHex => $"0x{SVID:X4}";
 }

@@ -19,12 +19,7 @@ public class Usb4Tests
 
         Assert.True(new Usb4Info { IsHostRouter = true }.HasAnyData);
         Assert.True(new Usb4Info { IsUsb4Capable = true }.HasAnyData);
-        Assert.True(new Usb4Info { LinkSpeedLabel = "USB4 (40 Gbps)" }.HasAnyData);
-        Assert.True(new Usb4Info { SupportsTunnelledUsb = true }.HasAnyData);
-
-        var withCap = new Usb4Info();
-        withCap.Capabilities.Add("something");
-        Assert.True(withCap.HasAnyData);
+        Assert.True(new Usb4Info { CurrentBandwidthDownGbps = 40 }.HasAnyData);
     }
 
     [Fact]
@@ -89,11 +84,10 @@ public class Usb4Tests
         foreach (UsbNode router in routers)
         {
             _output.WriteLine($"{router.Name}: {router.Children.Count} child devnode(s)");
-            // Every enumerated child must be a PnP devnode carrying properties.
+            // Every child must be a devnode carrying properties, or a router that only the rundown knows about.
             foreach (UsbNode child in router.Children)
             {
-                Assert.Equal(UsbNodeKind.PnpDevice, child.Kind);
-                Assert.NotNull(child.Pnp);
+                Assert.True(child.Kind == UsbNodeKind.Usb4DeviceRouter || child is { Kind: UsbNodeKind.PnpDevice, Pnp: not null });
             }
         }
 
@@ -107,6 +101,7 @@ public class Usb4Tests
         Assert.False(UsbSnapshot.IsRealContainerId(""));
         Assert.False(UsbSnapshot.IsRealContainerId("   "));
         Assert.False(UsbSnapshot.IsRealContainerId("{00000000-0000-0000-0000-000000000000}"));
+        Assert.False(UsbSnapshot.IsRealContainerId(Usb.ThisPc)); // shared by everything built in to the PC
         Assert.True(UsbSnapshot.IsRealContainerId("{11111111-1111-1111-1111-111111111111}"));
     }
 

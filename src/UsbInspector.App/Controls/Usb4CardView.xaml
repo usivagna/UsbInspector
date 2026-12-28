@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- One router with everything downstream of it. Nests itself once per link, so a chain of docks draws as a tree. -->
+<UserControl
+    x:Class="UsbInspector_App.Controls.Usb4CardView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:UsbInspector_App.Controls"
+    xmlns:vm="using:UsbInspector_App.ViewModels">
+    <UserControl.Resources>
+        <DataTemplate x:Key="PortTemplate" x:DataType="vm:Usb4PortChip">
+            <TextBlock Text="{x:Bind Text}" Style="{StaticResource CaptionSecondaryStyle}" />
+        </DataTemplate>
+        <DataTemplate x:Key="AdapterTemplate" x:DataType="vm:Usb4AdapterChip">
+            <c:ProtocolLabel Kind="{x:Bind c:ProtocolLabel.KindOf(Kind, IsTunneled)}" Text="{x:Bind Text}" ToolTipService.ToolTip="{x:Bind Hint}" />
+        </DataTemplate>
+        <DataTemplate x:Key="TunnelTemplate" x:DataType="vm:Usb4Tunnel">
+            <c:ProtocolLabel Kind="{x:Bind c:ProtocolLabel.KindOf(Kind)}" Text="{x:Bind Text}" />
+        </DataTemplate>
+        <DataTemplate x:Key="LinkTemplate" x:DataType="vm:Usb4Link">
+            <StackPanel>
+                <Border Width="4" Height="18" Background="{ThemeResource Usb4Brush}" />
+                <Border BorderBrush="{ThemeResource Usb4Brush}" BorderThickness="2" CornerRadius="6" Padding="14,8" HorizontalAlignment="Center">
+                    <StackPanel Spacing="6">
+                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}">
+                            <Run Text="{x:Bind Port}" FontWeight="SemiBold" /> <Run Text="{x:Bind Speed}" />
+                        </TextBlock>
+                        <ItemsControl ItemsSource="{x:Bind Tunnels}" ItemTemplate="{StaticResource TunnelTemplate}" IsTabStop="False" HorizontalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+                <Border Width="4" Height="18" Background="{ThemeResource Usb4Brush}" />
+                <c:Usb4CardView Card="{x:Bind Device}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <c:SelectableCard x:Name="RouterButton" Style="{StaticResource SocketCardStyle}" HorizontalAlignment="Center" MinWidth="260" MaxWidth="472"
+                          IsSelected="{x:Bind Card.IsSelected, Mode=OneWay}" AutomationProperties.Name="{x:Bind Card.AccessibleName, Mode=OneWay}">
+            <StackPanel Padding="0,12" Spacing="10">
+                <StackPanel>
+                    <TextBlock x:Name="NameText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="DetailText" Style="{StaticResource CaptionSecondaryStyle}" />
+                </StackPanel>
+                <ItemsRepeater x:Name="AdapterList" ItemTemplate="{StaticResource AdapterTemplate}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout MinItemWidth="104" MinColumnSpacing="4" MinRowSpacing="4" />
+                    </ItemsRepeater.Layout>
+                </ItemsRepeater>
+                <ItemsControl x:Name="PortList" ItemTemplate="{StaticResource PortTemplate}" IsTabStop="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="14" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
+        </c:SelectableCard>
+        <ItemsControl x:Name="LinkList" ItemTemplate="{StaticResource LinkTemplate}" IsTabStop="False" HorizontalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="24" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

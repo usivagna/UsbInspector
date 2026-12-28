@@ -2,7 +2,6 @@ using Microsoft.Win32.SafeHandles;
 using System.Runtime.InteropServices;
 using UsbInspector.Core.Interop;
 using UsbInspector.Core.Models;
-using Windows.Win32.Devices.Usb;
 
 namespace UsbInspector.Core.Services;
 
@@ -61,6 +60,9 @@ public sealed class HubTopologyWalker
             return null;
         }
 
+        NodeConnectionV2? v2 = HubQueries.GetNodeConnectionV2(hub, port);
+        UsbPortInfo? portInfo = HubQueries.GetPortInfo(hub, port, v2);
+
         if (connection.ConnectionStatus != UsbPortConnectionStatus.DeviceConnected)
         {
             // Represent empty / non-enumerated ports so the port layout is visible.
@@ -69,12 +71,13 @@ public sealed class HubTopologyWalker
                 Kind = UsbNodeKind.EmptyPort,
                 Name = $"Port {port}: {DescribeStatus(connection.ConnectionStatus)}",
                 PortNumber = port,
+                Port = portInfo,
                 Power = new PortPowerInfo { ConnectionStatus = connection.ConnectionStatus },
             };
         }
 
-        USB_NODE_CONNECTION_INFORMATION_EX_V2_FLAGS? v2Flags = HubQueries.GetNodeConnectionV2Flags(hub, port);
-        UsbSpeed speed = MapSpeed(connection.SpeedByte, v2Flags);
+        double? superSpeedPlusGbps = v2 is { IsAtSuperSpeedPlus: true } ? HubQueries.GetSuperSpeedPlusGbps(hub, port) : null;
+        UsbSpeed speed = MapSpeed(connection.SpeedByte, v2, superSpeedPlusGbps);
 
         var node = new UsbNode
         {
@@ -83,21 +86,24 @@ public sealed class HubTopologyWalker
             IsHub = connection.IsHub,
             DeviceAddress = connection.DeviceAddress,
             Speed = speed,
+            Port = portInfo,
             DeviceDescriptor = connection.DeviceDescriptor,
         };
 
         ReadDescriptors(node, reader, port);
         AttachPnpProperties(node, hub, port);
-        node.UsbC = BuildUsbC(node, v2Flags, speed);
-        node.Usb4 = BuildUsb4(node, v2Flags, speed);
+        node.CapableSpeed = FindCapableSpeed(speed, v2, node.BosCapabilities);
+        node.UsbC = BuildUsbC(node);
+        node.Usb4 = BuildUsb4(node);
         node.Power = BuildPower(node, connection);
-        node.Name = BuildDisplayName(node, port);
+        node.Name = BuildDisplayName(node);
 
         if (connection.IsHub)
         {
             string? externalHubName = HubQueries.GetExternalHubName(hub, port);
             if (!string.IsNullOrEmpty(externalHubName))
             {
+                node.HubPath = externalHubName;
                 WalkHub(node, externalHubName, depth + 1);
             }
             else
@@ -120,7 +126,7 @@ public sealed class HubTopologyWalker
         // Configuration descriptors (with interface/endpoint trees).
         for (byte i = 0; i < device.NumConfigurations; i++)
         {
-            UsbConfigurationDescriptorInfo? config = reader.ReadConfiguration(port, i);
+            UsbConfigurationDescriptorInfo? config = reader.ReadConfiguration(port, i, UsbSpeeds.IsUsb3(node.Speed));
             if (config is not null)
             {
                 node.Configurations.Add(config);
@@ -188,120 +194,31 @@ public sealed class HubTopologyWalker
         }
     }
 
-    private static UsbCInfo BuildUsbC(UsbNode node, USB_NODE_CONNECTION_INFORMATION_EX_V2_FLAGS? v2Flags, UsbSpeed speed)
+    private static UsbCInfo? BuildUsbC(UsbNode node)
     {
-        var usbc = new UsbCInfo();
+        var usbc = new UsbCInfo { IsTypeCConnector = node.Port?.IsTypeC == true };
 
-        if (v2Flags is { } flags)
-        {
-            usbc.SupportsSuperSpeedPlus = flags.Anonymous.DeviceIsSuperSpeedPlusCapableOrHigher;
-            if (flags.Anonymous.DeviceIsOperatingAtSuperSpeedPlusOrHigher)
-            {
-                usbc.SupportedLinkModes.Add("Operating at SuperSpeedPlus (10+ Gbps)");
-            }
-            else if (flags.Anonymous.DeviceIsOperatingAtSuperSpeedOrHigher)
-            {
-                usbc.SupportedLinkModes.Add("Operating at SuperSpeed (5 Gbps)");
-            }
-
-            if (flags.Anonymous.DeviceIsSuperSpeedPlusCapableOrHigher)
-            {
-                usbc.SupportedLinkModes.Add("Capable of SuperSpeedPlus");
-            }
-            else if (flags.Anonymous.DeviceIsSuperSpeedCapableOrHigher)
-            {
-                usbc.SupportedLinkModes.Add("Capable of SuperSpeed");
-            }
-        }
-
-        usbc.NegotiatedLinkSpeed = DescribeSpeed(speed);
-
-        // Billboard capability (advertised over a USB-C connector for alternate modes).
+        // A Billboard capability is how a USB-C accessory lists the alternate modes it wanted to use.
         foreach (UsbBosCapabilityInfo cap in node.BosCapabilities)
         {
             if (cap.CapabilityType == UsbIoctl.USB_DEVICE_CAPABILITY_BILLBOARD)
             {
                 usbc.HasBillboardCapability = true;
                 usbc.IsTypeCConnector = true;
-                ParseBillboardAltModes(cap.RawData, usbc);
+                usbc.AlternateModes.AddRange(DescriptorParser.ParseBillboard(cap.RawData));
             }
         }
 
-        usbc.Limitations.Add("USB Power Delivery contract details (raw PDOs) are not exposed to user mode by Windows.");
-        if (!usbc.IsTypeCConnector)
-        {
-            usbc.Limitations.Add("Physical connector type (Type-C vs legacy) is not reported per-device by Windows public APIs.");
-        }
-
-        return usbc;
+        return usbc.HasAnyData ? usbc : null;
     }
 
-    private static Usb4Info? BuildUsb4(UsbNode node, USB_NODE_CONNECTION_INFORMATION_EX_V2_FLAGS? v2Flags, UsbSpeed speed)
+    /// <summary>Hardware IDs and names sometimes carry a USB4 marker for a peripheral or dock.</summary>
+    private static Usb4Info? BuildUsb4(UsbNode node)
     {
-        var usb4 = new Usb4Info();
-
-        // Devices attached over a USB4 fabric tunnel USB 3.2 traffic; the tunnelled link presents
-        // as SuperSpeed/SuperSpeedPlus (10/20 Gbps) via the EX_V2 flags.
-        if (v2Flags is { } flags && flags.Anonymous.DeviceIsOperatingAtSuperSpeedPlusOrHigher)
-        {
-            usb4.SupportsTunnelledUsb = true;
-            usb4.Capabilities.Add("Operating at SuperSpeedPlus (10+ Gbps) — compatible with tunnelled USB over USB4.");
-        }
-
-        // A USB4-class negotiated speed (20/40 Gbps) is a strong USB4 signal where Windows reports it.
-        if (speed is UsbSpeed.Usb4Gen2x2 or UsbSpeed.Usb4Gen3x2)
-        {
-            usb4.IsUsb4Capable = true;
-            usb4.LinkSpeedLabel = DescribeSpeed(speed);
-        }
-
-        // Hardware/compatible IDs sometimes carry a USB4 marker for the peripheral.
-        if (node.Pnp is { } pnp
-            && (pnp.HardwareIds.Concat(pnp.CompatibleIds)
-                    .Any(id => id.Contains("USB4", StringComparison.OrdinalIgnoreCase))
-                || (pnp.BusReportedDeviceDesc?.Contains("USB4", StringComparison.OrdinalIgnoreCase) ?? false)))
-        {
-            usb4.IsUsb4Capable = true;
-        }
-
-        if (!usb4.HasAnyData)
-        {
-            return null;
-        }
-
-        usb4.Limitations.Add(
-            "USB4 fabric detail (routers/adapters, PCIe/DisplayPort tunnelling, per-lane negotiation) " +
-            "is not exposed per-device to user mode by public Windows APIs.");
-        return usb4;
-    }
-
-    private static void ParseBillboardAltModes(byte[] raw, UsbCInfo usbc)
-    {
-        // USB Billboard Capability Descriptor: alt-mode array begins at offset 44,
-        // each entry is { wSVID(2), bAlternateMode(1), iAlternateModeString(1) }.
-        const int altModeArrayOffset = 44;
-        const int entrySize = 4;
-        if (raw.Length < 5)
-        {
-            return;
-        }
-
-        int numAltModes = raw[4];
-        for (int i = 0; i < numAltModes; i++)
-        {
-            int off = altModeArrayOffset + (i * entrySize);
-            if (off + entrySize > raw.Length)
-            {
-                break;
-            }
-
-            usbc.AlternateModes.Add(new UsbAltModeInfo
-            {
-                SVID = (ushort)(raw[off] | (raw[off + 1] << 8)),
-                Index = raw[off + 2],
-                Name = raw[off] == 0xFF && raw[off + 1] == 0xFF ? "DisplayPort" : null,
-            });
-        }
+        bool isMarked = node.Pnp is { } pnp
+            && (pnp.HardwareIds.Concat(pnp.CompatibleIds).Any(id => id.Contains("USB4", StringComparison.OrdinalIgnoreCase))
+                || (pnp.BusReportedDeviceDesc?.Contains("USB4", StringComparison.OrdinalIgnoreCase) ?? false));
+        return isMarked ? new Usb4Info { IsUsb4Capable = true } : null;
     }
 
     private static PortPowerInfo BuildPower(UsbNode node, NodeConnection connection)
@@ -319,15 +236,12 @@ public sealed class HubTopologyWalker
         };
     }
 
-    private static string BuildDisplayName(UsbNode node, uint port)
+    private static string BuildDisplayName(UsbNode node)
     {
         string? friendly = node.Pnp?.BestDisplayName;
-        string? product = node.DeviceDescriptor?.Product;
-        string label = product
+        return UsbDeviceNames.Compose(node.DeviceDescriptor?.Manufacturer, node.DeviceDescriptor?.Product)
             ?? (friendly is not null && friendly != node.InstanceId ? friendly : null)
-            ?? (node.IsHub ? "USB Hub" : "USB Device");
-
-        return $"Port {port}: {label}";
+            ?? (node.IsHub ? "USB hub" : "USB device");
     }
 
     private static SafeFileHandle OpenHubByName(string hubName)
@@ -336,9 +250,23 @@ public sealed class HubTopologyWalker
         return NativeDevice.Open(path, writeAccess: true);
     }
 
-    private static UsbSpeed MapSpeed(byte speedByte, USB_NODE_CONNECTION_INFORMATION_EX_V2_FLAGS? v2Flags)
+    /// <summary>
+    /// Combines the legacy speed byte with the V2 flags. The legacy query reports SuperSpeed devices as
+    /// High Speed, so the V2 flags win whenever they are present.
+    /// </summary>
+    public static UsbSpeed MapSpeed(byte speedByte, NodeConnectionV2? v2, double? superSpeedPlusGbps)
     {
-        UsbSpeed baseSpeed = speedByte switch
+        if (v2 is { IsAtSuperSpeedPlus: true })
+        {
+            return superSpeedPlusGbps >= 20 ? UsbSpeed.SuperPlus20 : UsbSpeed.SuperPlus;
+        }
+
+        if (v2 is { IsAtSuperSpeed: true })
+        {
+            return UsbSpeed.Super;
+        }
+
+        return speedByte switch
         {
             0 => UsbSpeed.Low,
             1 => UsbSpeed.Full,
@@ -346,35 +274,27 @@ public sealed class HubTopologyWalker
             3 => UsbSpeed.Super,
             _ => UsbSpeed.Unknown,
         };
-
-        if (v2Flags is { } f)
-        {
-            if (f.Anonymous.DeviceIsOperatingAtSuperSpeedPlusOrHigher)
-            {
-                return UsbSpeed.SuperPlus;
-            }
-
-            if (f.Anonymous.DeviceIsOperatingAtSuperSpeedOrHigher && baseSpeed < UsbSpeed.Super)
-            {
-                return UsbSpeed.Super;
-            }
-        }
-
-        return baseSpeed;
     }
 
-    private static string DescribeSpeed(UsbSpeed speed) => speed switch
+    /// <summary>The fastest tier the device advertises, if that is faster than the link it actually has.</summary>
+    public static UsbSpeed FindCapableSpeed(UsbSpeed actual, NodeConnectionV2? v2, IEnumerable<UsbBosCapabilityInfo> bos)
     {
-        UsbSpeed.Low => "Low Speed (1.5 Mbps)",
-        UsbSpeed.Full => "Full Speed (12 Mbps)",
-        UsbSpeed.High => "High Speed (480 Mbps)",
-        UsbSpeed.Super => "SuperSpeed (5 Gbps)",
-        UsbSpeed.SuperPlus => "SuperSpeed+ (10 Gbps)",
-        UsbSpeed.SuperPlus20 => "SuperSpeed+ (20 Gbps)",
-        UsbSpeed.Usb4Gen2x2 => "USB4 (20 Gbps)",
-        UsbSpeed.Usb4Gen3x2 => "USB4 (40 Gbps)",
-        _ => "Unknown",
-    };
+        const byte superSpeedBit = 0x08;
+        UsbSpeed capable = UsbSpeed.Unknown;
+        if (v2 is { IsSuperSpeedPlusCapable: true }
+            || bos.Any(c => c.CapabilityType == UsbIoctl.USB_DEVICE_CAPABILITY_SUPERSPEEDPLUS_USB))
+        {
+            capable = UsbSpeed.SuperPlus;
+        }
+        else if (v2 is { IsSuperSpeedCapable: true }
+            || bos.Any(c => c.CapabilityType == UsbIoctl.USB_DEVICE_CAPABILITY_SUPERSPEED_USB
+                && c.RawData.Length > 4 && (c.RawData[4] & superSpeedBit) != 0))
+        {
+            capable = UsbSpeed.Super;
+        }
+
+        return capable > actual ? capable : UsbSpeed.Unknown;
+    }
 
     private static string DescribeStatus(UsbPortConnectionStatus status) => status switch
     {

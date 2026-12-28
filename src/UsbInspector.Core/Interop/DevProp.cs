@@ -30,9 +30,19 @@ public static class DevProp
         type = default;
         data = Array.Empty<byte>();
 
-        uint size = 0;
-        CONFIGRET cr = PInvoke.CM_Get_DevNode_Property(devInst, in key, out type, null, ref size, 0);
-        if (size == 0)
+        // Each call is a round trip to the PnP service, so try a buffer that fits almost every
+        // property before asking again with the exact size.
+        const int typicalSize = 1024;
+        byte* typical = stackalloc byte[typicalSize];
+        uint size = typicalSize;
+        CONFIGRET cr = PInvoke.CM_Get_DevNode_Property(devInst, in key, out type, typical, ref size, 0);
+        if (cr == CONFIGRET.CR_SUCCESS && size > 0)
+        {
+            data = new ReadOnlySpan<byte>(typical, (int)size).ToArray();
+            return true;
+        }
+
+        if (cr != CONFIGRET.CR_BUFFER_SMALL || size == 0)
         {
             return false;
         }
@@ -52,8 +62,12 @@ public static class DevProp
         return true;
     }
 
+    /// <summary>Reads a property as text, decoding GUIDs, dates and numbers according to the property's own type.</summary>
     public static string? GetString(uint devInst, in DEVPROPKEY key)
-        => TryGet(devInst, in key, out _, out byte[] data) ? DecodeString(data) : null;
+        => TryGet(devInst, in key, out DEVPROPTYPE type, out byte[] data) ? Format(type, data) : null;
+
+    public static DateTimeOffset? GetDate(uint devInst, in DEVPROPKEY key)
+        => TryGet(devInst, in key, out _, out byte[] data) ? DecodeDate(data) : null;
 
     public static string[] GetStringList(uint devInst, in DEVPROPKEY key)
         => TryGet(devInst, in key, out _, out byte[] data) ? DecodeStringList(data) : Array.Empty<string>();
@@ -106,21 +120,28 @@ public static class DevProp
         => Encoding.Unicode.GetString(data)
             .Split('\0', StringSplitOptions.RemoveEmptyEntries);
 
+    /// <summary>In UTC, as stored. A driver's date is midnight UTC, so in local time it could fall on the day before.</summary>
     private static string DecodeFileTime(byte[] data)
     {
-        if (data.Length < 8)
+        if (DecodeDate(data)?.UtcDateTime is not DateTime utc)
         {
             return string.Empty;
         }
 
-        long ft = BitConverter.ToInt64(data, 0);
+        string format = utc.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm:ss 'UTC'";
+        return utc.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static DateTimeOffset? DecodeDate(byte[] data)
+    {
+        long ticks = data.Length >= 8 ? BitConverter.ToInt64(data, 0) : 0;
         try
         {
-            return DateTimeOffset.FromFileTime(ft).ToString("yyyy-MM-dd");
+            return ticks > 0 ? DateTimeOffset.FromFileTime(ticks) : null;
         }
-        catch
+        catch (ArgumentOutOfRangeException)
         {
-            return string.Empty;
+            return null;
         }
     }
 }
