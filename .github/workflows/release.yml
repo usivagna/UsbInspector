@@ -153,9 +153,11 @@ jobs:
       with:
         name: setup
 
+    # A pushed tag is used as it is. Naming its commit as well would fail if the workflows on main have changed since.
     - name: Create the release
       run: |
-        gh release create "v$VERSION" *-setup.exe --target "$GITHUB_SHA" --title "USB Inspector $VERSION" \
+        if [ "$GITHUB_EVENT_NAME" = push ]; then tag=--verify-tag; else tag="--target=$GITHUB_SHA"; fi
+        gh release create "v$VERSION" *-setup.exe "$tag" --title "USB Inspector $VERSION" \
           --prerelease=${{ contains(needs.build.outputs.version, '-') }} --notes "$NOTES" --generate-notes
       env:
         GH_TOKEN: ${{ github.token }}
