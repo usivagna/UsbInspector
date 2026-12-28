@@ -14,6 +14,10 @@ device or its settings. There is nothing to download yet, so [build it](#build-a
 
 ## How to use it
 
+https://github.com/user-attachments/assets/a34b04b3-fa76-44cd-a2d4-d22dfb6f6e24
+
+*This two-minute video has captions and no sound. The steps below cover the same ground.*
+
 1. **Read the map.** The app opens on **Ports**. Each line is a port Windows lists, and lines that meet share
    a socket. The letters are controllers, and devices on the same controller share its bandwidth. On the right
    is what's plugged in, including everything behind a hub or dock.
