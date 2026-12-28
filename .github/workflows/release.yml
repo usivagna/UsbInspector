@@ -1,0 +1,169 @@
+# Builds the setup program and publishes it as a GitHub release.
+#
+# To make a release, run this workflow from the Actions tab and type a version number such as 1.2.0, or push a tag
+# such as v1.2.0. A version such as 1.2.0-beta.1 becomes a pre-release.
+#
+# One setup program covers x64 and Arm64 PCs. It has to install, start and uninstall on both before anything is
+# published. Pull requests that change how it is made go through the same steps, but publish nothing.
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version number, such as 1.2.0
+        required: true
+  push:
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ "main" ]
+    paths: [ ".github/workflows/release.yml", "installer/**", "src/**/*.csproj" ]
+
+permissions:
+  contents: read
+
+jobs:
+
+  build:
+
+    name: Build the setup program
+
+    runs-on: windows-latest
+
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    # Later steps use this number in commands, so nothing but digits, letters, dots and dashes gets past here.
+    - name: Check the version number
+      id: version
+      run: |
+        $version = if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { '0.0.0' } else { $env:Requested -replace '^v' }
+        if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+          throw "'$version' isn't a version number like 1.2.0."
+        }
+        if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and (git ls-remote origin "refs/tags/v$version")) {
+          throw "There is already a version $version. Choose a higher number."
+        }
+        "version=$version" >> $env:GITHUB_OUTPUT
+      env:
+        Requested: ${{ inputs.version || github.ref_name }}
+
+    - name: Install .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 9.0.x
+
+    - name: Run the tests
+      run: dotnet test tests\UsbInspector.Core.Tests -c Release -p:Platform=x64
+
+    # Self-contained, so that people don't have to install .NET or the Windows App Runtime first.
+    - name: Publish the app for x64 and Arm64
+      run: |
+        foreach ($platform in 'x64', 'ARM64') {
+          $arch = $platform.ToLower()
+          dotnet publish src\UsbInspector.App -c Release -r win-$arch -p:Platform=$platform -o publish\$arch `
+            --self-contained -p:WindowsAppSDKSelfContained=true -p:Version=${{ steps.version.outputs.version }}
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        }
+
+    - name: Build the setup program
+      run: iscc /Qp "/DVersion=${{ steps.version.outputs.version }}" installer\UsbInspector.iss
+
+    - name: Keep the setup program
+      uses: actions/upload-artifact@v7
+      with:
+        name: setup
+        path: publish\*-setup.exe
+        if-no-files-found: error
+        compression-level: 0
+
+  try:
+
+    name: Try it on ${{ matrix.pc }}
+
+    needs: build
+
+    strategy:
+      matrix:
+        include:
+        - { pc: x64, runner: windows-latest, machine: Amd64 }
+        - { pc: Arm64, runner: windows-11-arm, machine: Arm64 }
+
+    runs-on: ${{ matrix.runner }}
+
+    env:
+      App_Folder: C:\Program Files\USB Inspector
+
+    steps:
+    - name: Get the setup program
+      uses: actions/download-artifact@v8
+      with:
+        name: setup
+
+    - name: Install
+      run: |
+        $setup = Start-Process (Get-Item *-setup.exe) '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=setup.log' -Wait -PassThru
+        if ($setup.ExitCode) { Get-Content setup.log; throw "Setup failed with code $($setup.ExitCode)." }
+
+    # Arm64 PCs can run x64 programs too, so check that this is the version made for the PC.
+    - name: Start
+      run: |
+        $exe = "$env:App_Folder\UsbInspector.App.exe"
+        $machine = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($exe)).PEHeaders.CoffHeader.Machine
+        if ($machine -ne '${{ matrix.machine }}') { throw "Setup installed the $machine version." }
+
+        $app = Start-Process $exe -PassThru
+        $giveUp = (Get-Date).AddMinutes(2)
+        while (-not $app.HasExited -and $app.MainWindowTitle -ne 'USB Inspector' -and (Get-Date) -lt $giveUp) {
+          Start-Sleep 1
+          $app.Refresh()
+        }
+        Start-Sleep 5
+        $app.Refresh()
+        if ($app.HasExited) { throw "The app closed by itself, with code 0x$($app.ExitCode.ToString('X8'))." }
+        if ($app.MainWindowTitle -ne 'USB Inspector') { throw "The app didn't open. Its window says '$($app.MainWindowTitle)'." }
+        Stop-Process $app
+
+    - name: Uninstall
+      run: |
+        Start-Process "$env:App_Folder\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+        if (Test-Path $env:App_Folder) { throw 'Uninstalling left files behind.' }
+
+  release:
+
+    name: Publish the release
+
+    needs: [ build, try ]
+
+    if: github.event_name != 'pull_request'
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+    - name: Get the setup program
+      uses: actions/download-artifact@v8
+      with:
+        name: setup
+
+    # A pushed tag is used as it is. Naming its commit as well would fail if the workflows on main have changed since.
+    - name: Create the release
+      run: |
+        if [ "$GITHUB_EVENT_NAME" = push ]; then tag=--verify-tag; else tag="--target=$GITHUB_SHA"; fi
+        gh release create "v$VERSION" *-setup.exe "$tag" --title "USB Inspector $VERSION" \
+          --prerelease=${{ contains(needs.build.outputs.version, '-') }} --notes "$NOTES" --generate-notes
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        VERSION: ${{ needs.build.outputs.version }}
+        NOTES: |
+          Download **UsbInspector-${{ needs.build.outputs.version }}-setup.exe** and run it. It works on x64 and Arm64 PCs with Windows 10 version 1809 or later, and nothing else needs installing first.
+
+          It isn't signed, so Windows may say that it protected your PC. Choose **More info**, then **Run anyway**.
