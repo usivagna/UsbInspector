@@ -10,7 +10,15 @@ socket can do, and why something is slow or not working.
 ![The Ports page: a wiring diagram from controllers, through Windows' ports, to sockets and devices](docs/ports.png)
 
 It is a native desktop app (C#, WinUI 3, .NET 9) that uses only public Windows APIs. It never changes a
-device or its settings. There is nothing to download yet, so [build it](#build-and-run) first.
+device or its settings.
+
+## Install
+
+Download the setup program from the [latest release](https://github.com/usivagna/UsbInspector/releases/latest) and
+run it. It works on x64 and Arm64 PCs with Windows 10 version 1809 or later, and nothing else needs installing first.
+
+It isn't signed, so Windows may say that it protected your PC. Choose **More info**, then **Run anyway**. If Smart
+App Control is turned on, Windows blocks unsigned programs completely.
 
 ## How to use it
 
@@ -72,7 +80,7 @@ Windows can't draw your PC or say where a socket is, so names are the one part y
 include a side of the PC, such as "Near the hinge" on the left.
 
 Names are saved for your Windows account in `%LOCALAPPDATA%\UsbInspector\port-layout.json`. Reports use them;
-snapshots leave them out. Names from earlier versions are kept.
+snapshots leave them out. Names from earlier versions are kept, and uninstalling the app leaves them in place.
 
 ## Limits
 
@@ -106,6 +114,13 @@ To open a sample directly:
 src/UsbInspector.App/bin/x64/Debug/net9.0-windows10.0.26100.0/win-x64/UsbInspector.App.exe samples/usb4-laptop-with-dock.json
 ```
 
+### Make a release
+
+On GitHub, choose **Actions > Release > Run workflow** and type a version number such as `1.2.0`, or push a tag such
+as `v1.2.0`. The workflow runs the tests, builds the setup program, and checks that it installs, starts and
+uninstalls on an x64 and an Arm64 PC. Only then does it publish the release. A version such as `1.2.0-beta.1` becomes
+a pre-release.
+
 ### Layout
 
 ```
@@ -118,6 +133,7 @@ UsbInspector.sln
  │   ├─ ViewModels/                What each page shows. Only MainPageViewModel depends on WinUI.
  │   ├─ Views/                     One file per page
  │   └─ Controls/                  The wiring lines, socket icons and inspector
+ ├─ installer/                     The setup program, made with Inno Setup
  ├─ samples/                       Made-up snapshots, also used by the tests
  └─ tests/UsbInspector.Core.Tests
 ```
