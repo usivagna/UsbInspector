@@ -14,7 +14,7 @@ device or its settings. There is nothing to download yet, so [build it](#build-a
 
 ## How to use it
 
-https://github.com/user-attachments/assets/a34b04b3-fa76-44cd-a2d4-d22dfb6f6e24
+https://github.com/user-attachments/assets/6260c6f4-691b-42be-b8fb-38818273b369
 
 *This two-minute video has captions and no sound. The steps below cover the same ground.*
 
