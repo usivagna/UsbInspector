@@ -1,24 +1,49 @@
+using System.Globalization;
 using Windows.Devices.Power;
 using Windows.System.Power;
 
 namespace UsbInspector.Core.Services;
 
-/// <summary>System-wide charging / USB Power Delivery readout, from the WinRT battery aggregate.</summary>
+/// <summary>
+/// The PC's own charging state. Windows does not say which socket power arrives through, nor expose the
+/// USB Power Delivery contract, so this describes the whole PC rather than a port.
+/// </summary>
 public sealed class PowerDeliveryInfo
 {
     public bool BatteryPresent { get; init; }
     public string? ChargingState { get; init; }
+
+    /// <summary>Power flowing into the battery. Negative while the battery is draining.</summary>
     public double? ChargeRateWatts { get; init; }
+
     public int? RemainingCapacityMilliwattHours { get; init; }
     public int? FullChargeCapacityMilliwattHours { get; init; }
-    public List<string> Notes { get; } = new();
+    public bool IsPluggedIn { get; init; }
+
+    /// <summary>True when Windows considers the connected charger too weak for this PC.</summary>
+    public bool IsSupplyInadequate { get; init; }
+
+    public string Describe()
+    {
+        if (!BatteryPresent)
+        {
+            return "No battery";
+        }
+
+        string? watts = ChargeRateWatts is double rate and not 0
+            ? Math.Abs(rate).ToString("0.#", CultureInfo.CurrentCulture) + " W"
+            : null;
+        return (IsPluggedIn, ChargeRateWatts) switch
+        {
+            (true, > 0) => $"Charging at {watts}",
+            (true, < 0) => $"Plugged in, but still using {watts} from the battery",
+            (true, _) => "Plugged in, not charging",
+            (false, < 0) => $"On battery, using {watts}",
+            _ => "On battery",
+        };
+    }
 }
 
-/// <summary>
-/// Surfaces the charging/PD state the OS exposes. Windows does not expose raw USB-C Power
-/// Delivery PDO contracts to user mode, but the negotiated charge rate (which reflects PD
-/// charging) is available through the battery aggregate report.
-/// </summary>
 public static class PowerDeliveryService
 {
     public static PowerDeliveryInfo Read()
@@ -26,26 +51,21 @@ public static class PowerDeliveryService
         try
         {
             BatteryReport report = Battery.AggregateBattery.GetReport();
-            bool present = report.Status != BatteryStatus.NotPresent;
-
-            var info = new PowerDeliveryInfo
+            PowerSupplyStatus supply = PowerManager.PowerSupplyStatus;
+            return new PowerDeliveryInfo
             {
-                BatteryPresent = present,
+                BatteryPresent = report.Status != BatteryStatus.NotPresent,
                 ChargingState = report.Status.ToString(),
-                ChargeRateWatts = report.ChargeRateInMilliwatts is int mw ? mw / 1000.0 : null,
+                ChargeRateWatts = report.ChargeRateInMilliwatts / 1000.0,
                 RemainingCapacityMilliwattHours = report.RemainingCapacityInMilliwattHours,
                 FullChargeCapacityMilliwattHours = report.FullChargeCapacityInMilliwattHours,
+                IsPluggedIn = supply != PowerSupplyStatus.NotPresent,
+                IsSupplyInadequate = supply == PowerSupplyStatus.Inadequate,
             };
-
-            info.Notes.Add("Charge rate reflects negotiated USB-C/PD or AC power where applicable.");
-            info.Notes.Add("Raw USB Power Delivery contract (PDO voltage/current) is not exposed to user mode.");
-            return info;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            var info = new PowerDeliveryInfo { BatteryPresent = false, ChargingState = "Unavailable" };
-            info.Notes.Add($"Battery/charging information unavailable: {ex.Message}");
-            return info;
+            return new PowerDeliveryInfo { ChargingState = "Unavailable" };
         }
     }
 }

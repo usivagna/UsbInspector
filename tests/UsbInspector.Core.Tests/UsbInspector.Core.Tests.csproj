@@ -10,10 +10,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\UsbInspector.Core\UsbInspector.Core.csproj" />
-    <Compile Include="..\..\src\UsbInspector.App\ViewModels\DetailsBuilder.cs" Link="ViewModels\DetailsBuilder.cs" />
-    <Compile Include="..\..\src\UsbInspector.App\ViewModels\DetailRow.cs" Link="ViewModels\DetailRow.cs" />
-    <Compile Include="..\..\src\UsbInspector.App\ViewModels\UsbTreeItem.cs" Link="ViewModels\UsbTreeItem.cs" />
-    <Compile Include="..\..\src\UsbInspector.App\ViewModels\PortMapItem.cs" Link="ViewModels\PortMapItem.cs" />
+    <!-- The view models that don't touch WinUI. -->
+    <Compile Include="..\..\src\UsbInspector.App\ViewModels\*.cs" Exclude="..\..\src\UsbInspector.App\ViewModels\MainPageViewModel.cs" LinkBase="ViewModels" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,7 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\..\src\UsbInspector.App\MainPage.xaml" Link="MainPage.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\samples\*.json" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

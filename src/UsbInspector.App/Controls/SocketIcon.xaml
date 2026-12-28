@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Draws the opening of the actual socket, so it can be matched by eye with the side of the PC. -->
+<UserControl
+    x:Class="UsbInspector_App.Controls.SocketIcon"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False">
+    <Viewbox Width="42" Height="24">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="Shapes">
+                <VisualState x:Name="TypeC" />
+                <VisualState x:Name="Rectangular">
+                    <VisualState.Setters>
+                        <Setter Target="TypeCShape.Visibility" Value="Collapsed" />
+                        <Setter Target="RectangularShape.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="BuiltIn">
+                    <VisualState.Setters>
+                        <Setter Target="TypeCShape.Visibility" Value="Collapsed" />
+                        <Setter Target="BuiltInShape.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Unknown">
+                    <VisualState.Setters>
+                        <Setter Target="TypeCShape.Visibility" Value="Collapsed" />
+                        <Setter Target="UnknownShape.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+            <VisualStateGroup x:Name="Speeds">
+                <VisualState x:Name="Slow" />
+                <VisualState x:Name="Fast">
+                    <VisualState.Setters>
+                        <Setter Target="TypeCTongue.Fill" Value="{ThemeResource Usb3Brush}" />
+                        <Setter Target="RectangularTongue.Fill" Value="{ThemeResource Usb3Brush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Fabric">
+                    <VisualState.Setters>
+                        <Setter Target="TypeCTongue.Fill" Value="{ThemeResource Usb4Brush}" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+        <Grid Width="42" Height="24">
+            <Grid x:Name="TypeCShape">
+                <Rectangle Width="38" Height="15" RadiusX="7.5" RadiusY="7.5" StrokeThickness="2" Stroke="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Rectangle x:Name="TypeCTongue" Width="22" Height="4" RadiusX="2" RadiusY="2" Fill="{ThemeResource Usb2Brush}" />
+            </Grid>
+            <Grid x:Name="RectangularShape" Visibility="Collapsed">
+                <Rectangle Width="38" Height="18" RadiusX="2" RadiusY="2" StrokeThickness="2" Stroke="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Rectangle x:Name="RectangularTongue" Width="28" Height="5" RadiusX="1" RadiusY="1" Margin="0,0,0,4" Fill="{ThemeResource Usb2Brush}" />
+            </Grid>
+            <FontIcon x:Name="BuiltInShape" Glyph="&#xE950;" FontSize="22" Visibility="Collapsed" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Grid x:Name="UnknownShape" Visibility="Collapsed">
+                <Rectangle Width="38" Height="18" RadiusX="2" RadiusY="2" StrokeThickness="1.5" StrokeDashArray="2,2" Stroke="{ThemeResource TextFillColorTertiaryBrush}" />
+            </Grid>
+        </Grid>
+    </Viewbox>
+</UserControl>

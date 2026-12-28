@@ -4,97 +4,110 @@ using UsbInspector.Core.Models;
 namespace UsbInspector.Core.Services;
 
 /// <summary>
-/// Builds a concise, human-readable plain-text summary of a USB snapshot — suitable for copying to
-/// the clipboard and pasting into an email or support ticket. Deliberately non-technical: friendly
-/// device types, speeds and physical grouping, without hex dumps or raw PnP keys.
+/// Builds a plain-text report for pasting into an email or support ticket: what is plugged into which
+/// socket, how each socket is wired, and anything that needs attention. Serial numbers are left out.
 /// </summary>
 public static class SnapshotReport
 {
-    public static string Build(UsbSnapshot snapshot)
+    public static string Build(UsbSnapshot snapshot, PhysicalTopology? topology = null)
     {
+        topology ??= PhysicalTopologyBuilder.Build(snapshot);
+        HealthReport health = HealthAnalyzer.Analyze(snapshot, topology);
         var sb = new StringBuilder();
 
-        sb.AppendLine("USB Inspector — device summary");
-        sb.AppendLine($"Computer: {snapshot.MachineName}");
-        sb.AppendLine($"Windows:  {snapshot.OsVersion}");
-        sb.AppendLine($"Captured: {snapshot.CapturedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss}");
-        sb.AppendLine();
-
-        int deviceCount = snapshot.DeviceCount;
-        int portCount = snapshot.PhysicalPorts.Count;
-        sb.AppendLine($"{deviceCount} device(s) connected"
-            + (portCount > 0 ? $" across {portCount} physical port(s)." : "."));
-        if (snapshot.Usb4RouterCount > 0)
+        sb.AppendLine("USB Inspector report");
+        sb.AppendLine($"PC:        {UsbDeviceNames.ForPc(snapshot)}");
+        sb.AppendLine($"Windows:   {snapshot.OsVersion}");
+        sb.AppendLine($"Captured:  {snapshot.CapturedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss}");
+        if (snapshot.PowerDelivery is { } power)
         {
-            sb.AppendLine($"{snapshot.Usb4RouterCount} USB4 host router(s) detected.");
+            sb.AppendLine($"Power:     {power.Describe()}");
         }
 
         sb.AppendLine();
-        sb.AppendLine("Connected devices");
-        sb.AppendLine("-----------------");
-
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (UsbNode node in snapshot.EnumerateAll())
+        sb.AppendLine(health.Findings.Count == 0 ? "NOTHING TO FIX" : "THINGS TO CHECK");
+        foreach (Finding finding in health.Findings)
         {
-            if (node.Kind is not (UsbNodeKind.Device or UsbNodeKind.ExternalHub
-                or UsbNodeKind.Usb4HostRouter or UsbNodeKind.Usb4DeviceRouter))
-            {
-                continue;
-            }
-
-            string id = node.InstanceId ?? node.Name;
-            if (!seen.Add(id))
-            {
-                continue;
-            }
-
-            string type = UsbDeviceClassifier.FriendlyType(UsbDeviceClassifier.Classify(node));
-            string speed = DescribeSpeed(node.Speed);
-            sb.Append($"  • {node.Name}  [{type}]");
-            if (!string.IsNullOrEmpty(speed))
-            {
-                sb.Append($"  — {speed}");
-            }
-
-            sb.AppendLine();
-
-            Usb4Info? u = node.Usb4;
-            if (u is not null && u.HasFabricData && u.CurrentBandwidthDownGbps is double gbps)
-            {
-                sb.AppendLine($"      USB4 link: {gbps:0} Gbps"
-                    + (u.LinkGeneration is int g ? $" (Gen {g}, {(u.LanesBonded == true ? "dual" : "single")} lane)" : string.Empty));
-            }
+            sb.AppendLine($"  [{finding.Severity}] {finding.Title}");
+            sb.AppendLine($"      {finding.Explanation}");
+            sb.AppendLine($"      Next: {finding.NextStep}");
         }
 
-        IReadOnlyList<PhysicalPortGroup> ports = snapshot.PhysicalPorts;
-        if (ports.Count > 0)
+        AppendPorts(sb, "SOCKETS", topology.WithRole(PortRole.External), describeEmpty: true);
+        AppendPorts(sb, "BUILT IN", topology.WithRole(PortRole.BuiltIn), describeEmpty: false);
+
+        sb.AppendLine();
+        sb.AppendLine("CONTROLLERS");
+        foreach (UsbControllerRef controller in topology.Controllers)
         {
-            sb.AppendLine();
-            sb.AppendLine("Devices sharing a physical port");
-            sb.AppendLine("-------------------------------");
-            foreach (PhysicalPortGroup group in ports)
-            {
-                sb.AppendLine($"  • {group.Name} ({group.ConfidenceBadge}) — {group.Members.Count} functions:");
-                foreach (PhysicalDeviceMember member in group.Members)
-                {
-                    sb.AppendLine($"      - {member.Name}");
-                }
-            }
+            string driver = controller.Node.Pnp?.DriverVersion is string version ? $", driver {version}" : string.Empty;
+            sb.AppendLine($"  {controller.Tag}  {controller.Name}{driver}");
         }
 
         return sb.ToString();
     }
 
-    private static string DescribeSpeed(UsbSpeed speed) => speed switch
+    private static void AppendPorts(StringBuilder sb, string heading, IEnumerable<PhysicalPort> ports, bool describeEmpty)
     {
-        UsbSpeed.Low => "Low Speed (1.5 Mbps)",
-        UsbSpeed.Full => "Full Speed (12 Mbps)",
-        UsbSpeed.High => "High Speed (480 Mbps)",
-        UsbSpeed.Super => "SuperSpeed (5 Gbps)",
-        UsbSpeed.SuperPlus => "SuperSpeed+ (10 Gbps)",
-        UsbSpeed.SuperPlus20 => "SuperSpeed+ (20 Gbps)",
-        UsbSpeed.Usb4Gen2x2 => "USB4 (20 Gbps)",
-        UsbSpeed.Usb4Gen3x2 => "USB4 (40 Gbps)",
-        _ => string.Empty,
-    };
+        List<PhysicalPort> list = ports.ToList();
+        if (list.Count == 0)
+        {
+            return;
+        }
+
+        sb.AppendLine();
+        sb.AppendLine(heading);
+        foreach (PhysicalPort port in list)
+        {
+            string usb4 = port.MayCarryUsb4 ? ", USB4 not confirmed" : string.Empty;
+            sb.AppendLine($"  {port.Name}  ({string.Join(" + ", port.LogicalPorts.Select(DescribeLogicalPort))}{usb4})");
+            if (port.Devices.Count == 0 && describeEmpty)
+            {
+                sb.AppendLine("      Nothing plugged in");
+            }
+
+            foreach (PhysicalDevice device in port.Devices)
+            {
+                AppendDevice(sb, device, "      ");
+            }
+        }
+    }
+
+    private static void AppendDevice(StringBuilder sb, PhysicalDevice device, string indent)
+    {
+        if (device.Failure is { } failure)
+        {
+            sb.AppendLine($"{indent}{device.Name}: {failure}");
+            return;
+        }
+
+        var facts = new List<string> { UsbDeviceClassifier.FriendlyType(UsbDeviceClassifier.Classify(device.Primary)) };
+        facts.AddRange(device.Nodes.Select(n => UsbSpeeds.Rate(n.Speed)).Where(rate => rate.Length > 0).Distinct());
+        facts.AddRange(device.Nodes.Where(n => n.Usb4?.CurrentBandwidthDownGbps is not null)
+            .Select(n => $"USB4 at {UsbSpeeds.Gbps(n.Usb4!.CurrentBandwidthDownGbps!.Value)}"));
+        facts.AddRange(device.Nodes.SelectMany(n => n.StorageDevices).SelectMany(d => d.Volumes)
+            .Select(v => v.DriveLetter).OfType<string>());
+        sb.AppendLine($"{indent}{device.Name}: {string.Join(", ", facts)}");
+
+        foreach (PhysicalPort port in device.Ports.Where(p => p.Devices.Count > 0))
+        {
+            sb.AppendLine($"{indent}  {port.Name}");
+            foreach (PhysicalDevice child in port.Devices)
+            {
+                AppendDevice(sb, child, indent + "      ");
+            }
+        }
+    }
+
+    private static string DescribeLogicalPort(LogicalPort port)
+    {
+        string protocol = port.Protocol switch
+        {
+            UsbProtocol.Usb2 => "USB 2",
+            UsbProtocol.Usb3 => "USB 3",
+            UsbProtocol.Usb4 => "USB4",
+            _ => "USB",
+        };
+        return port.Number is uint number ? $"{protocol}: controller {port.ControllerTag} port {number}" : $"{protocol}: controller {port.ControllerTag}";
+    }
 }

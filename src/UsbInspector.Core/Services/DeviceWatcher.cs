@@ -12,6 +12,22 @@ public sealed class UsbDeviceEvent
     public bool Arrived { get; init; }
     public string SymbolicLink { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The device instance ID inside the symbolic link:
+    /// <c>\\?\USB#VID_0781&amp;PID_5581#4C53#{guid}</c> → <c>USB\VID_0781&amp;PID_5581\4C53</c>.
+    /// </summary>
+    public string? InstanceId
+    {
+        get
+        {
+            string[] parts = SymbolicLink.Replace(@"\\?\", string.Empty).Split('#');
+            return parts.Length >= 4 ? string.Join('\\', parts[..3]) : null;
+        }
+    }
+
+    /// <summary>True for the notification that stands for the device itself rather than one of its interfaces.</summary>
+    public bool IsWholeDevice => SymbolicLink.Contains("{a5dcbf10-6530-11d2-901f-00c04fb951ed}", StringComparison.OrdinalIgnoreCase);
+
     public string Description => $"{TimestampUtc.ToLocalTime():HH:mm:ss}  {(Arrived ? "Arrived" : "Removed")}  {SymbolicLink}";
 }
 

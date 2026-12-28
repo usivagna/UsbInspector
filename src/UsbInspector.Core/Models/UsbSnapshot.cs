@@ -5,7 +5,7 @@ public sealed class UsbSnapshot
 {
     public DateTimeOffset CapturedAtUtc { get; init; } = DateTimeOffset.UtcNow;
     public string MachineName { get; init; } = Environment.MachineName;
-    public string OsVersion { get; init; } = Environment.OSVersion.VersionString;
+    public string OsVersion { get; init; } = Services.WindowsVersion.Describe();
     public bool IsElevated { get; init; }
     public string? ComputerManufacturer { get; set; }
     public string? ComputerModel { get; set; }
@@ -18,6 +18,12 @@ public sealed class UsbSnapshot
 
     /// <summary>USB4 host router devnodes discovered on the system (a separate top-level section).</summary>
     public List<UsbNode> Usb4HostRouters { get; } = new();
+
+    /// <summary>Every USB accessory this PC remembers, including ones that are not connected now.</summary>
+    public List<DeviceHistoryEntry> History { get; } = new();
+
+    /// <summary>Windows' USB selective-suspend setting, a common reason for devices dropping out.</summary>
+    public UsbPowerSettings? PowerSettings { get; set; }
 
     /// <summary>Global, non-fatal issues encountered during the scan.</summary>
     public List<string> Warnings { get; } = new();
@@ -53,26 +59,20 @@ public sealed class UsbSnapshot
     public IReadOnlyList<PhysicalDeviceGroup> PhysicalDevices => BuildPhysicalGroups();
 
     /// <summary>
-    /// Groups devnodes by the physical host port / connector they share (e.g. the USB 3.x and USB4
-    /// functions on one USB-C receptacle), using the best available Windows signal. Firmware-dependent
-    /// and labelled with its confidence source. Serialized with the snapshot for JSON export.
+    /// The PC's sockets, each listing the logical ports wired to it and what is plugged in. Derived on
+    /// demand; included in JSON exports so the mapping can be read without this app.
     /// </summary>
-    public IReadOnlyList<PhysicalPortGroup> PhysicalPorts => BuildPhysicalPortGroups();
+    public IReadOnlyList<PhysicalPortSummary> PhysicalPorts => PhysicalPortSummary.Describe(this);
 
-    /// <summary>Clusters all nodes sharing a physical port/connector into groups.</summary>
-    public IReadOnlyList<PhysicalPortGroup> BuildPhysicalPortGroups() =>
-        new Services.PhysicalPortGrouper().Group(this);
+    /// <summary>The container Windows puts everything built into the PC in, however unrelated.</summary>
+    private static readonly Guid ThisComputer = new("00000000-0000-0000-ffff-ffffffffffff");
 
-    /// <summary>The all-zero GUID Windows assigns to devnodes that have no real container.</summary>
+    /// <summary>
+    /// True when a container ID identifies one accessory. The all-zero ID means "none", and the
+    /// this-computer ID is shared by every built-in device, so neither says two nodes are one device.
+    /// </summary>
     public static bool IsRealContainerId(string? containerId)
-    {
-        if (string.IsNullOrWhiteSpace(containerId))
-        {
-            return false;
-        }
-
-        return !Guid.TryParse(containerId, out Guid g) || g != Guid.Empty;
-    }
+        => Guid.TryParse(containerId, out Guid id) && id != Guid.Empty && id != ThisComputer;
 
     /// <summary>Clusters all nodes sharing a real ContainerId into physical-device groups.</summary>
     public IReadOnlyList<PhysicalDeviceGroup> BuildPhysicalGroups()

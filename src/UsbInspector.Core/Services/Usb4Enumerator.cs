@@ -5,19 +5,14 @@ using Windows.Win32;
 namespace UsbInspector.Core.Services;
 
 /// <summary>
-/// Discovers USB4 host router devnodes. Windows does not publish a device-interface class GUID for
-/// USB4 host routers, so they are located by scanning present devnodes and matching their service /
-/// device class / description (driver <c>Usb4HostRouter.sys</c>, description "USB4(TM) Host Router").
+/// Discovers USB4 host routers and the routers connected to them. Windows publishes no device-interface
+/// GUID for host routers, so they are located by the service bound to each present devnode
+/// (<c>Usb4HostRouter</c>). Connected docks and devices are <c>Usb4DeviceRouter</c> devnodes beneath them.
 /// </summary>
 public sealed class Usb4Enumerator
 {
-    private const string HostRouterLimitation =
-        "Full USB4 fabric detail (router/adapter topology, PCIe/DisplayPort tunnelling, per-lane " +
-        "negotiation and native link state) is not exposed to user mode by public Windows APIs.";
-
-    // A USB4 host router is a PCIe/PnP system device (not a USB hub), so its topology can only be
-    // walked via the Configuration Manager devnode tree, not the USB hub/port IOCTLs. Depth-capped
-    // and cycle-guarded so a pathological devnode graph can never hang or overflow.
+    // The devnode tree is walked via the Configuration Manager. Depth-capped and cycle-guarded so a
+    // pathological devnode graph can never hang or overflow.
     private const int MaxSubtreeDepth = 32;
 
     public IReadOnlyList<UsbNode> Enumerate(List<string> warnings)
@@ -28,13 +23,13 @@ public sealed class Usb4Enumerator
         {
             foreach (DeviceInfoInstance instance in DeviceInfoEnumerator.EnumerateAllPresent())
             {
-                if (!LooksLikeUsb4HostRouter(instance.DevInst))
+                if (!IsHostRouter(instance.DevInst))
                 {
                     continue;
                 }
 
-                UsbNode router = BuildRouter(instance);
-                PopulateSubtree(router, instance.DevInst, warnings);
+                UsbNode router = BuildHostRouter(instance);
+                AddChildren(router, instance.DevInst, new HashSet<uint>(), 0);
                 routers.Add(router);
             }
         }
@@ -44,14 +39,13 @@ public sealed class Usb4Enumerator
         }
 
         EnrichWithFabricRundown(routers, warnings);
-
         return routers;
     }
 
     /// <summary>
-    /// Enriches the enumerated host routers with USB4 fabric detail from the connection-manager ETW
-    /// rundown (the same source the Windows Settings "USB4 hubs and devices" page uses). Best-effort:
-    /// requires elevation, and when unavailable the PnP subtree remains as the fallback view.
+    /// Adds link speeds, ports and tunnels from the connection manager's ETW rundown (the same source as
+    /// the Windows Settings "USB4 hubs and devices" page). Best-effort: requires elevation, and the PnP
+    /// tree stands on its own without it.
     /// </summary>
     private static void EnrichWithFabricRundown(List<UsbNode> routers, List<string> warnings)
     {
@@ -63,7 +57,7 @@ public sealed class Usb4Enumerator
         try
         {
             Usb4RundownData data = new Usb4RundownReader().Read(warnings);
-            new Usb4FabricEnricher().Enrich(routers, data, warnings);
+            new Usb4FabricEnricher().Enrich(routers, data);
         }
         catch (Exception ex)
         {
@@ -71,75 +65,37 @@ public sealed class Usb4Enumerator
         }
     }
 
-    private static bool LooksLikeUsb4HostRouter(uint devInst)
+    private static bool IsHostRouter(uint devInst)
     {
+        // This runs for every present device, so decide on one property whenever a driver is bound.
         string? service = DevProp.GetString(devInst, PInvoke.DEVPKEY_Device_Service);
-        if (Contains(service, "usb4") && (Contains(service, "router") || Contains(service, "host")))
+        if (!string.IsNullOrEmpty(service))
         {
-            return true;
+            return IsHostRouterService(service);
         }
 
-        string? deviceClass = DevProp.GetString(devInst, PInvoke.DEVPKEY_Device_Class);
-        if (Contains(deviceClass, "usb4"))
-        {
-            return true;
-        }
-
-        string? desc = DevProp.GetString(devInst, PInvoke.DEVPKEY_Device_DeviceDesc);
-        return Contains(desc, "usb4") && Contains(desc, "router");
+        string? description = DevProp.GetString(devInst, PInvoke.DEVPKEY_Device_DeviceDesc);
+        return Contains(description, "usb4") && Contains(description, "host router");
     }
 
-    private static UsbNode BuildRouter(DeviceInfoInstance instance)
+    public static bool IsHostRouterService(string? service)
+        => Contains(service, "usb4") && !IsDeviceRouterService(service) && (Contains(service, "host") || Contains(service, "router"));
+
+    public static bool IsDeviceRouterService(string? service) => Contains(service, "usb4devicerouter");
+
+    private static UsbNode BuildHostRouter(DeviceInfoInstance instance)
     {
         PnpDeviceProperties pnp = PnpPropertyReader.Read(instance.DevInst);
-
-        var usb4 = new Usb4Info
-        {
-            IsUsb4Capable = true,
-            IsHostRouter = true,
-            RouterName = pnp.BestDisplayName,
-            HostRouterInstanceId = pnp.InstanceId ?? instance.InstanceId,
-            LinkSpeedLabel = "USB4 (up to 40 Gbps)",
-        };
-
-        if (!string.IsNullOrEmpty(pnp.DriverProvider) || !string.IsNullOrEmpty(pnp.Service))
-        {
-            usb4.Capabilities.Add(
-                $"USB4 host router driver: {pnp.Service ?? "?"}"
-                + (pnp.DriverVersion is not null ? $" v{pnp.DriverVersion}" : string.Empty));
-        }
-
-        usb4.Capabilities.Add("Tunnels USB 3.2, DisplayPort and (where supported) PCIe over the USB4 fabric.");
-        usb4.Limitations.Add(HostRouterLimitation);
-
+        string? instanceId = pnp.InstanceId ?? instance.InstanceId;
         return new UsbNode
         {
             Kind = UsbNodeKind.Usb4HostRouter,
-            Name = $"USB4 Host Router: {pnp.BestDisplayName}",
-            InstanceId = pnp.InstanceId ?? instance.InstanceId,
+            Name = pnp.BestDisplayName,
+            InstanceId = instanceId,
             DevInst = instance.DevInst,
             Pnp = pnp,
-            Usb4 = usb4,
+            Usb4 = new Usb4Info { IsUsb4Capable = true, IsHostRouter = true, HostRouterInstanceId = instanceId },
         };
-    }
-
-    /// <summary>
-    /// Walks the router's PnP/PCIe devnode subtree (tunnelled xHCI host controllers, PCIe/DisplayPort
-    /// tunnels and their descendants) via CfgMgr32, attaching each descendant as a child node. This is
-    /// a PnP view, not a USB hub/port tree; the tunnelled USB devices themselves still appear under the
-    /// tunnelled xHCI host controller in the host-controller tree (cross-linked by ContainerId).
-    /// </summary>
-    private static void PopulateSubtree(UsbNode parent, uint parentDevInst, List<string> warnings)
-    {
-        try
-        {
-            var visited = new HashSet<uint>();
-            AddChildren(parent, parentDevInst, visited, 0);
-        }
-        catch (Exception ex)
-        {
-            parent.Warnings.Add($"Could not enumerate USB4 router subtree: {ex.Message}");
-        }
     }
 
     private static void AddChildren(UsbNode parentNode, uint parentDevInst, HashSet<uint> visited, int depth)
@@ -166,51 +122,17 @@ public sealed class Usb4Enumerator
 
     private static UsbNode BuildDevnode(uint devInst)
     {
-        PnpDeviceProperties pnp;
-        try
+        PnpDeviceProperties pnp = PnpPropertyReader.Read(devInst);
+        bool isRouter = IsDeviceRouterService(pnp.Service);
+        return new UsbNode
         {
-            pnp = PnpPropertyReader.Read(devInst);
-        }
-        catch
-        {
-            pnp = new PnpDeviceProperties { InstanceId = CmDevice.GetDeviceId(devInst) };
-        }
-
-        bool isTunnelledUsbController = LooksLikeUsbHostController(pnp);
-        string name = isTunnelledUsbController
-            ? $"Tunnelled USB controller: {pnp.BestDisplayName}"
-            : pnp.BestDisplayName;
-
-        var node = new UsbNode
-        {
-            Kind = UsbNodeKind.PnpDevice,
-            Name = name,
+            Kind = isRouter ? UsbNodeKind.Usb4DeviceRouter : UsbNodeKind.PnpDevice,
+            Name = (isRouter ? pnp.BusReportedDeviceDesc : null) ?? pnp.BestDisplayName,
             InstanceId = pnp.InstanceId ?? CmDevice.GetDeviceId(devInst),
             DevInst = devInst,
             Pnp = pnp,
+            Usb4 = isRouter ? new Usb4Info { IsUsb4Capable = true } : null,
         };
-
-        if (isTunnelledUsbController)
-        {
-            node.Warnings.Add(
-                "This is a tunnelled xHCI USB host controller; the USB devices behind it are also "
-                + "listed under it in the host-controller tree (related by ContainerId).");
-        }
-
-        return node;
-    }
-
-    private static bool LooksLikeUsbHostController(PnpDeviceProperties pnp)
-    {
-        if (Contains(pnp.Service, "xhci") || Contains(pnp.Service, "usbxhci"))
-        {
-            return true;
-        }
-
-        bool usbClass = Contains(pnp.Class, "usb") || Contains(pnp.ClassGuid, "usb");
-        return usbClass
-               && (Contains(pnp.DeviceDescription, "host controller")
-                   || Contains(pnp.BusReportedDeviceDesc, "host controller"));
     }
 
     private static bool Contains(string? value, string token)

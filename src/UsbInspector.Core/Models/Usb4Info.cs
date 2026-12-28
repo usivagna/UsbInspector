@@ -1,11 +1,9 @@
 namespace UsbInspector.Core.Models;
 
 /// <summary>
-/// USB4 information for a device, connector, or host router, assembled from the public surfaces
-/// Windows exposes (USB4 host-router devnodes and their PnP/DEVPKEY properties, plus tunnelled
-/// USB 3.2 speed flags from USB_NODE_CONNECTION_INFORMATION_EX_V2). Full USB4 fabric detail
-/// (router/adapter topology, PCIe/DisplayPort tunnelling, per-lane negotiation, native 40 Gbps
-/// link state) is not exposed to user mode by public Windows APIs and is labelled accordingly.
+/// USB4 information for a router (or a device that identifies itself as USB4). Router presence comes from
+/// PnP and needs no special rights; everything under "fabric detail" comes from the USB4 connection
+/// manager's ETW rundown, which Windows only gives to administrators.
 /// </summary>
 public sealed class Usb4Info
 {
@@ -15,82 +13,54 @@ public sealed class Usb4Info
     /// <summary>True if this info describes a USB4 host router devnode.</summary>
     public bool IsHostRouter { get; set; }
 
-    /// <summary>Friendly name of the USB4 host router, where applicable.</summary>
-    public string? RouterName { get; set; }
-
     /// <summary>PnP instance id of the USB4 host router devnode, where applicable.</summary>
     public string? HostRouterInstanceId { get; set; }
 
-    /// <summary>Highest USB4/tunnelled link speed label (e.g. "USB4 40 Gbps").</summary>
-    public string? LinkSpeedLabel { get; set; }
+    // ---- Fabric detail (administrator only) ----
 
-    /// <summary>True when the device is operating over a tunnelled USB 3.2 (10/20 Gbps) link.</summary>
-    public bool SupportsTunnelledUsb { get; set; }
-
-    /// <summary>Human-readable USB4 capabilities discovered from PnP/connection data.</summary>
-    public List<string> Capabilities { get; } = new();
-
-    /// <summary>Notes about USB4 data that Windows does not expose to user mode.</summary>
-    public List<string> Limitations { get; } = new();
-
-    // ---- USB4 fabric detail (populated from the USB4 connection-manager ETW rundown; admin only) ----
-
-    /// <summary>USB4 domain ID (e.g. 0x202), from the connection-manager rundown.</summary>
+    /// <summary>USB4 domain ID (e.g. 0x202): one domain per host router.</summary>
     public uint? DomainId { get; set; }
 
     /// <summary>7-byte USB4 topology ID formatted as "a:b:c:d:e:f:g".</summary>
     public string? TopologyId { get; set; }
 
-    /// <summary>Silicon vendor ID (router VendorId).</summary>
     public ushort? SiliconVendorId { get; set; }
-
-    /// <summary>Silicon product ID (router ProductId).</summary>
     public ushort? SiliconProductId { get; set; }
 
-    /// <summary>Silicon revision, where the rundown reports it.</summary>
+    /// <summary>Hardware revision of a host router.</summary>
     public uint? SiliconRevision { get; set; }
 
-    /// <summary>USB4 specification version (e.g. "1.0").</summary>
+    /// <summary>What the router was built to: "USB4 1.0", "USB4 2.0" or "Thunderbolt 3".</summary>
     public string? Usb4Version { get; set; }
 
     /// <summary>Router UUID (ROUTER_CS_7/8), where reported.</summary>
     public string? Uuid { get; set; }
 
-    /// <summary>ASCII vendor name from the USB4 DROM.</summary>
+    /// <summary>Vendor and model names from the router's DROM.</summary>
     public string? AsciiVendorName { get; set; }
-
-    /// <summary>ASCII model name from the USB4 DROM.</summary>
     public string? AsciiModelName { get; set; }
 
-    /// <summary>Unit (product) vendor ID (DeviceID / idVendor of the product descriptor).</summary>
+    /// <summary>Vendor and product IDs of the finished product (as opposed to its USB4 chip).</summary>
     public ushort? UnitVendorId { get; set; }
-
-    /// <summary>Unit (product) product ID (ModelID / idProduct of the product descriptor).</summary>
     public ushort? UnitProductId { get; set; }
 
-    /// <summary>Device firmware version, where reported.</summary>
     public string? FirmwareVersion { get; set; }
 
-    /// <summary>Computed downstream bandwidth in Gbps (from the upstream port link speed/width).</summary>
+    /// <summary>Bandwidth of the link towards the PC, computed from its negotiated speed and lanes.</summary>
     public double? CurrentBandwidthDownGbps { get; set; }
-
-    /// <summary>Computed upstream bandwidth in Gbps.</summary>
     public double? CurrentBandwidthUpGbps { get; set; }
 
-    /// <summary>USB4 link generation (2 or 3), where computable.</summary>
+    /// <summary>USB4 link generation (2, 3 or 4), where computable.</summary>
     public int? LinkGeneration { get; set; }
 
     /// <summary>True when the port lanes are bonded (dual-lane).</summary>
     public bool? LanesBonded { get; set; }
 
-    /// <summary>Total DP-IN adapters on this router, where reported.</summary>
-    public int? DpInAdaptersTotal { get; set; }
+    /// <summary>The router's USB4 ports, as reported by the connection manager.</summary>
+    public List<Usb4PortInfo> Ports { get; } = new();
 
-    /// <summary>Tunnelled DP-IN adapters on this router.</summary>
-    public int? DpInAdaptersTunneled { get; set; }
-
-    /// <summary>Unavailable DP-IN adapters on this router.</summary>
-    public int? DpInAdaptersUnavailable { get; set; }
+    /// <summary>The protocol adapters (PCIe, USB 3, DisplayPort) the router offers for tunnelling.</summary>
+    public List<Usb4AdapterInfo> Adapters { get; } = new();
 
     /// <summary>True when full fabric detail was unavailable because the process was not elevated.</summary>
     public bool FabricDetailRequiresElevation { get; set; }
@@ -102,12 +72,49 @@ public sealed class Usb4Info
         || AsciiModelName is not null
         || CurrentBandwidthDownGbps is not null;
 
-    public bool HasAnyData =>
-        IsUsb4Capable
-        || IsHostRouter
-        || RouterName is not null
-        || LinkSpeedLabel is not null
-        || SupportsTunnelledUsb
-        || Capabilities.Count > 0
-        || HasFabricData;
+    public bool HasAnyData => IsUsb4Capable || IsHostRouter || HasFabricData;
+}
+
+/// <summary>One USB4 port on a router. A port is identified by the number of its first lane adapter.</summary>
+public sealed class Usb4PortInfo
+{
+    public int? Lane0Adapter { get; set; }
+    public int? Lane1Adapter { get; set; }
+
+    /// <summary>True for ports that face away from the PC.</summary>
+    public bool IsDownstream { get; set; }
+
+    /// <summary>Topology ID of the router plugged into this port, or null when nothing is.</summary>
+    public string? ConnectedTopologyId { get; set; }
+
+    public double? DownGbps { get; set; }
+    public double? UpGbps { get; set; }
+    public int? Generation { get; set; }
+    public int? Lanes { get; set; }
+
+    /// <summary>The fastest link this port could have in each direction, whatever is plugged into it.</summary>
+    public double? SupportedGbps { get; set; }
+
+    /// <summary>True when the link runs in Thunderbolt 3 compatibility mode.</summary>
+    public bool? IsThunderbolt3 { get; set; }
+}
+
+public enum Usb4AdapterKind
+{
+    Pcie,
+    Usb3,
+    DisplayPort,
+}
+
+/// <summary>A protocol adapter on a router: the point where PCIe, USB 3 or DisplayPort enters or leaves a tunnel.</summary>
+public sealed class Usb4AdapterInfo
+{
+    public Usb4AdapterKind Kind { get; set; }
+    public int Number { get; set; }
+
+    /// <summary>True when the adapter faces away from the PC (PCIe/USB 3 "down", DisplayPort "out").</summary>
+    public bool IsOutbound { get; set; }
+
+    /// <summary>True while a tunnel is using the adapter.</summary>
+    public bool IsTunneled { get; set; }
 }

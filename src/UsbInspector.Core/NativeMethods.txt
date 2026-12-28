@@ -64,6 +64,19 @@ DEVPKEY_Device_ProblemStatus
 DEVPKEY_Device_ConfigFlags
 DEVPKEY_Device_IsPresent
 DEVPKEY_Device_BusNumber
+DEVPKEY_Device_PhysicalDeviceLocation
+DEVPKEY_Device_BiosDeviceName
+DEVPKEY_Device_InLocalMachineContainer
+DEVPKEY_Device_Stack
+DEVPKEY_Device_DriverInfPath
+DEVPKEY_Device_FirstInstallDate
+DEVPKEY_Device_LastArrivalDate
+DEVPKEY_Device_LastRemovalDate
+DEVPKEY_Device_PowerRelations
+DEVPKEY_Device_DependencyProviders
+DEVPKEY_Device_DependencyDependents
+DEVPKEY_Device_UpperFilters
+DEVPKEY_Device_LowerFilters
 DEVPROPKEY
 DEVPROPTYPE
 
@@ -99,6 +112,12 @@ USB_30_HUB_DESCRIPTOR
 USB_HUB_CAP_FLAGS
 USB_DEVICE_SPEED
 USB_CONNECTION_STATUS
+
+// ---- USB power settings ----
+PowerGetActiveScheme
+PowerReadACValueIndex
+PowerReadDCValueIndex
+LocalFree
 
 // ---- Elevation check ----
 GetCurrentProcess

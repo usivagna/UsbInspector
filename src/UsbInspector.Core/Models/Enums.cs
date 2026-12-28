@@ -16,17 +16,6 @@ public enum UsbNodeKind
     /// <summary>A generic PnP/PCIe devnode enumerated beneath a USB4 host router.</summary>
     PnpDevice,
 
-    /// <summary>Synthetic root of the "Physical devices" view (nodes grouped by ContainerId).</summary>
-    PhysicalGroupRoot,
-
-    /// <summary>Synthetic node representing one physical device/enclosure (shared ContainerId).</summary>
-    PhysicalGroup,
-
-    /// <summary>Synthetic root of the "By Physical Port" view (nodes grouped by connector).</summary>
-    PhysicalPortRoot,
-
-    /// <summary>Synthetic node representing one physical port/connector.</summary>
-    PhysicalPort,
 
     Unknown,
 }

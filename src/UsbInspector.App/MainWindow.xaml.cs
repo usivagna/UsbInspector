@@ -20,8 +20,29 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
 
         AppWindow.SetIcon("Assets/AppIcon.ico");
+        SizeToContent();
 
         // Navigate the root frame to the main page on startup.
         RootFrame.Navigate(typeof(MainPage));
     }
+
+    /// <summary>Opens wide enough for the map and inspector side by side, but never larger than the screen.</summary>
+    private void SizeToContent()
+    {
+        double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
+        Windows.Graphics.RectInt32 screen = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(
+            AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest).WorkArea;
+        AppWindow.Resize(new(
+            Math.Min((int)(1320 * scale), screen.Width),
+            Math.Min((int)(880 * scale), screen.Height)));
+
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = (int)(640 * scale);
+            presenter.PreferredMinimumHeight = (int)(480 * scale);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(nint window);
 }

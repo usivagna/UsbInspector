@@ -14,29 +14,26 @@ public sealed class UsbInspectorService
             IsElevated = Elevation.IsProcessElevated(),
         };
 
+        // These read unrelated parts of Windows, so they can run side by side. Each collects its own
+        // warnings because the snapshot's lists are not thread-safe.
+        var usb4Warnings = new List<string>();
+        Task<IReadOnlyList<UsbNode>> usb4 = Task.Run(() => new Usb4Enumerator().Enumerate(usb4Warnings));
+        Task<PowerDeliveryInfo> power = Task.Run(PowerDeliveryService.Read);
+        Task<UsbPowerSettings?> powerSettings = Optional(UsbPowerSettingsReader.Read);
+        Task<IReadOnlyList<DeviceHistoryEntry>?> history = Optional(DeviceHistoryReader.Read);
+
         try
         {
             PnpDeviceIndex pnpIndex = PnpDeviceIndex.Build();
-            var enumerator = new HostControllerEnumerator(pnpIndex);
-            snapshot.HostControllers.AddRange(enumerator.Enumerate());
-            snapshot.Usb4HostRouters.AddRange(new Usb4Enumerator().Enumerate(snapshot.Warnings));
-            snapshot.PowerDelivery = PowerDeliveryService.Read();
+            snapshot.HostControllers.AddRange(new HostControllerEnumerator(pnpIndex).Enumerate());
+            foreach (UsbNode device in snapshot.EnumerateAll().Where(n => n.Kind == UsbNodeKind.Device).ToList())
+            {
+                DeviceFunctionReader.Read(device);
+            }
 
             if (snapshot.HostControllers.Count == 0)
             {
                 snapshot.Warnings.Add("No USB host controllers were found on this system.");
-            }
-
-            if (snapshot.Usb4HostRouters.Count == 0)
-            {
-                snapshot.Warnings.Add("No USB4 host routers were found (the system may not have USB4 hardware).");
-            }
-
-            if (!snapshot.IsElevated)
-            {
-                snapshot.Warnings.Add(
-                    "Running without administrator rights. Some device/configuration descriptors may be unavailable; " +
-                    "relaunch as Administrator for complete data.");
             }
         }
         catch (Exception ex)
@@ -44,7 +41,26 @@ public sealed class UsbInspectorService
             snapshot.Warnings.Add($"USB scan failed: {ex.Message}");
         }
 
+        snapshot.Usb4HostRouters.AddRange(usb4.Result);
+        snapshot.Warnings.AddRange(usb4Warnings);
+        snapshot.PowerDelivery = power.Result;
+        snapshot.PowerSettings = powerSettings.Result;
+        snapshot.History.AddRange(history.Result ?? []);
+
         new StorageInfoEnricher().Enrich(snapshot);
         return snapshot;
+
+        // Extra context must never cost the user the scan itself.
+        Task<T?> Optional<T>(Func<T> read) where T : class => Task.Run(() =>
+        {
+            try
+            {
+                return (T?)read();
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        });
     }
 }

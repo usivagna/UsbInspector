@@ -28,8 +28,7 @@ public sealed class Usb4RundownReader
         {
             data.RequiresElevation = true;
             warnings.Add(
-                "USB4 fabric details (Domain/Topology IDs, silicon IDs, model/firmware, bandwidth) require "
-                + "administrator rights. Showing PnP data only — use 'Restart as Admin' for full USB4 information.");
+                "USB4 link speeds, ports and tunnels need administrator rights. Run as administrator to include them.");
             return data;
         }
 
@@ -119,7 +118,13 @@ public sealed class Usb4RundownReader
                 evt.DeviceInstancePath = value.ToString();
             }
 
-            evt.Fields[field] = value is byte[] bytes ? Convert.ToHexString(bytes) : value.ToString() ?? string.Empty;
+            // Other route-style fields (such as DownstreamRouterTopologyID) use the same 7-byte form.
+            evt.Fields[field] = value switch
+            {
+                byte[] route when field.EndsWith("TopologyID", StringComparison.OrdinalIgnoreCase) => Usb4Fabric.FormatTopologyId(route),
+                byte[] bytes => Convert.ToHexString(bytes),
+                _ => value.ToString() ?? string.Empty,
+            };
         }
 
         return evt;

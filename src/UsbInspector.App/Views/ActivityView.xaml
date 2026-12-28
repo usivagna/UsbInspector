@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="UsbInspector_App.Views.ActivityView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:UsbInspector_App.Controls"
+    xmlns:vm="using:UsbInspector_App.ViewModels">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="ActivityTemplate" x:DataType="vm:ActivityItem">
+            <Grid ColumnSpacing="14" Padding="0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" MinWidth="76" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind TimeLabel}" Style="{StaticResource SecondaryTextStyle}" />
+                <FontIcon Grid.Column="1" Glyph="{x:Bind Glyph}" FontSize="14" VerticalAlignment="Top" Margin="0,3,0,0" />
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="{x:Bind Text}" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="HistoryTemplate" x:DataType="vm:HistoryItem">
+            <Grid ColumnSpacing="16" Padding="0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="2*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionSecondaryStyle}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{x:Bind First}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock Grid.Column="2" Text="{x:Bind Last}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock Grid.Column="3" Text="{x:Bind Gone}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer>
+        <StackPanel Spacing="20" Padding="0,0,16,16">
+            <TextBlock Text="Activity" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+
+            <Border Style="{StaticResource PanelStyle}" Padding="20,16">
+                <StackPanel>
+                    <TextBlock Text="Since you opened USB Inspector" Style="{StaticResource SectionTitleStyle}" />
+                    <TextBlock Text="Nothing yet. Plug something in and it shows up here with the socket it is on."
+                               Visibility="{x:Bind c:Visible.WhenNone(ViewModel.Activity.Count), Mode=OneWay}" Style="{StaticResource SecondaryTextStyle}" Margin="0,8,0,0" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Activity}" ItemTemplate="{StaticResource ActivityTemplate}" IsTabStop="False" />
+                    <Expander Header="Raw notifications from Windows" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,12,0,0"
+                              Visibility="{x:Bind c:Visible.WhenAny(ViewModel.RawEvents.Count), Mode=OneWay}">
+                        <ListView ItemsSource="{x:Bind ViewModel.RawEvents}" SelectionMode="None" MaxHeight="240" FontFamily="Consolas" FontSize="12" />
+                    </Expander>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource PanelStyle}" Padding="20,16">
+                <StackPanel>
+                    <TextBlock Text="Devices this PC remembers" Style="{StaticResource SectionTitleStyle}" />
+                    <TextBlock Text="Every USB device Windows still has a record of, connected or not. Windows clears old records from time to time."
+                               Style="{StaticResource SecondaryTextStyle}" Margin="0,2,0,12" />
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Device" Style="{StaticResource CaptionSecondaryStyle}" />
+                        <TextBlock Grid.Column="1" Text="First connected" Style="{StaticResource CaptionSecondaryStyle}" />
+                        <TextBlock Grid.Column="2" Text="Last connected" Style="{StaticResource CaptionSecondaryStyle}" />
+                        <TextBlock Grid.Column="3" Text="Last disconnected" Style="{StaticResource CaptionSecondaryStyle}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.History, Mode=OneWay}" ItemTemplate="{StaticResource HistoryTemplate}" IsTabStop="False" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

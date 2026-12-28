@@ -11,6 +11,7 @@ namespace UsbInspector.Core.Services;
 public sealed class PnpDeviceIndex
 {
     private readonly Dictionary<string, uint> _byDriverKey = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, uint> _byHubPath = new(StringComparer.Ordinal);
 
     public static PnpDeviceIndex Build()
     {
@@ -29,9 +30,18 @@ public sealed class PnpDeviceIndex
             {
                 _byDriverKey[driverKey] = instance.DevInst;
             }
+
+            if (interfaceGuid == PInvoke.GUID_DEVINTERFACE_USB_HUB && UsbPaths.Normalize(instance.DevicePath) is string hubPath)
+            {
+                _byHubPath[hubPath] = instance.DevInst;
+            }
         }
     }
 
     public uint? Resolve(string? driverKey)
         => driverKey is not null && _byDriverKey.TryGetValue(driverKey, out uint devInst) ? devInst : null;
+
+    /// <summary>Resolves a hub by the symbolic link the USB IOCTLs return for it (root hubs have no driver key query).</summary>
+    public uint? ResolveHub(string? hubPath)
+        => UsbPaths.Normalize(hubPath) is string path && _byHubPath.TryGetValue(path, out uint devInst) ? devInst : null;
 }

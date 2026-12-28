@@ -18,16 +18,20 @@ public enum UsbDeviceCategory
     Network,
     Phone,
     SmartCard,
+    SerialPort,
+    Fingerprint,
     Usb4Router,
+    Bluetooth,
     Wireless,
+    UsbCAdapter,
     Display,
     Generic,
 }
 
 /// <summary>
-/// Classifies a <see cref="UsbNode"/> into a friendly <see cref="UsbDeviceCategory"/> using its USB
-/// class codes (device descriptor first, then interface classes for composite devices). Pure and
-/// unit-testable; the UI maps the category to an icon and a plain-language label.
+/// Classifies a <see cref="UsbNode"/> into a friendly <see cref="UsbDeviceCategory"/>. USB class codes come
+/// first (device, then interfaces for composite devices). Many adapters only say "vendor specific" there,
+/// so the class of driver Windows chose settles the rest.
 /// </summary>
 public static class UsbDeviceClassifier
 {
@@ -68,8 +72,28 @@ public static class UsbDeviceClassifier
             }
         }
 
-        return UsbDeviceCategory.Generic;
+        return node.Functions.Select(f => f.Class).Prepend(node.Pnp?.Class)
+            .Select(FromWindowsClass).FirstOrDefault(c => c is not null) ?? UsbDeviceCategory.Generic;
     }
+
+    /// <summary>Maps Windows device setup classes, for devices whose USB class codes say nothing useful.</summary>
+    private static UsbDeviceCategory? FromWindowsClass(string? windowsClass) => windowsClass?.ToUpperInvariant() switch
+    {
+        "NET" => UsbDeviceCategory.Network,
+        "PORTS" => UsbDeviceCategory.SerialPort,
+        "BLUETOOTH" => UsbDeviceCategory.Bluetooth,
+        "BIOMETRIC" => UsbDeviceCategory.Fingerprint,
+        "CAMERA" or "IMAGE" => UsbDeviceCategory.Camera,
+        "MEDIA" or "AUDIOENDPOINT" => UsbDeviceCategory.Audio,
+        "DISKDRIVE" or "CDROM" => UsbDeviceCategory.Storage,
+        "PRINTER" or "PRINTQUEUE" => UsbDeviceCategory.Printer,
+        "SMARTCARDREADER" => UsbDeviceCategory.SmartCard,
+        "WPD" => UsbDeviceCategory.Phone,
+        "DISPLAY" or "MONITOR" => UsbDeviceCategory.Display,
+        "KEYBOARD" => UsbDeviceCategory.Keyboard,
+        "MOUSE" => UsbDeviceCategory.Mouse,
+        _ => null,
+    };
 
     private static UsbDeviceCategory? FromClassCodes(byte classCode, byte subClass, byte protocol) => classCode switch
     {
@@ -86,9 +110,11 @@ public static class UsbDeviceClassifier
         0x09 => UsbDeviceCategory.Hub,
         0x0B => UsbDeviceCategory.SmartCard,
         0x0E => UsbDeviceCategory.Camera, // video
-        0x02 => UsbDeviceCategory.Network, // communications (CDC)
-        0x0A => UsbDeviceCategory.Network, // CDC data
+        0x02 when subClass == 0x02 => UsbDeviceCategory.SerialPort, // CDC ACM: modems, Arduinos, USB-serial
+        0x02 when subClass is 0x06 or 0x0D or 0x0E => UsbDeviceCategory.Network, // CDC Ethernet, NCM, MBIM
         0x10 => UsbDeviceCategory.Audio, // audio/video
+        0x11 => UsbDeviceCategory.UsbCAdapter, // Billboard
+        0xE0 when subClass == 0x01 && protocol == 0x01 => UsbDeviceCategory.Bluetooth,
         0xE0 => UsbDeviceCategory.Wireless,
         _ => UsbDeviceCategory.Generic,
     };
@@ -109,8 +135,12 @@ public static class UsbDeviceClassifier
         UsbDeviceCategory.Network => "Network adapter",
         UsbDeviceCategory.Phone => "Phone",
         UsbDeviceCategory.SmartCard => "Smart card reader",
+        UsbDeviceCategory.SerialPort => "Serial port",
+        UsbDeviceCategory.Fingerprint => "Fingerprint reader",
         UsbDeviceCategory.Usb4Router => "USB4 device",
+        UsbDeviceCategory.Bluetooth => "Bluetooth adapter",
         UsbDeviceCategory.Wireless => "Wireless adapter",
+        UsbDeviceCategory.UsbCAdapter => "USB-C adapter",
         UsbDeviceCategory.Display => "Display",
         _ => "USB device",
     };
