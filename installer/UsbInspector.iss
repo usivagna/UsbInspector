@@ -32,6 +32,11 @@ DisableProgramGroupPage=yes
 ; Setup doesn't count files that depend on the PC, so this says roughly how much space the app takes.
 ExtraDiskSpaceRequired=320_000_000
 
+#ifdef Signed
+; Signs the uninstaller and the setup program. The release workflow tells Inno Setup what "azure" runs.
+SignTool=azure
+#endif
+
 OutputDir=..\publish
 OutputBaseFilename=UsbInspector-{#Version}-setup
 SetupIconFile=..\src\UsbInspector.App\Assets\AppIcon.ico

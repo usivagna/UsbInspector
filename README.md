@@ -17,8 +17,9 @@ device or its settings.
 Download the setup program from the [latest release](https://github.com/usivagna/UsbInspector/releases/latest) and
 run it. It works on x64 and Arm64 PCs with Windows 10 version 1809 or later, and nothing else needs installing first.
 
-It isn't signed, so Windows may say that it protected your PC. Choose **More info**, then **Run anyway**. If Smart
-App Control is turned on, Windows blocks unsigned programs completely.
+Windows may say that it protected your PC, as it does with any program that few people have downloaded yet. Choose
+**More info**, then **Run anyway**. If Smart App Control is turned on, Windows blocks releases that aren't signed. The
+release notes say whether a release is signed.
 
 ## How to use it
 
@@ -120,6 +121,30 @@ On GitHub, choose **Actions > Release > Run workflow** and type a version number
 as `v1.2.0`. The workflow runs the tests, builds the setup program, and checks that it installs, starts and
 uninstalls on an x64 and an Arm64 PC. Only then does it publish the release. A version such as `1.2.0-beta.1` becomes
 a pre-release.
+
+### Sign releases
+
+Signing needs an [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/quickstart) account with a
+Public Trust certificate profile. Microsoft checks your identity first, and every signed file then shows your legal
+name, city, state or province, and country. Free, trial and sponsored Azure subscriptions aren't supported.
+
+The workflow signs releases as soon as the `release` environment on GitHub has these variables. If signing fails, it
+publishes nothing. To go back to unsigned releases, delete `SIGNING_ACCOUNT`.
+
+| Variable | Value |
+| --- | --- |
+| `SIGNING_ENDPOINT` | The address for the account's region, such as `https://eus.codesigning.azure.net` |
+| `SIGNING_ACCOUNT` | The name of the Artifact Signing account |
+| `SIGNING_PROFILE` | The name of the certificate profile |
+| `AZURE_TENANT_ID` | The ID of the Microsoft Entra tenant |
+| `AZURE_CLIENT_ID` | The ID of the Entra app that GitHub signs in as |
+
+None of them is secret, because GitHub signs in without a password. For that, the Entra app needs:
+
+- the *Artifact Signing Certificate Profile Signer* role on the Artifact Signing account
+- a federated credential with the subject `repo:usivagna@10986029/UsbInspector@1310366984:environment:release`
+
+The environment is limited to `main` and to tags that start with `v`, so nothing else can be signed.
 
 ### Layout
 

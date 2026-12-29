@@ -5,6 +5,8 @@
 #
 # One setup program covers x64 and Arm64 PCs. It has to install, start and uninstall on both before anything is
 # published. Pull requests that change how it is made go through the same steps, but publish nothing.
+#
+# Releases are signed once that is set up. The README says how, under "Sign releases".
 
 name: Release
 
@@ -31,8 +33,26 @@ jobs:
 
     runs-on: windows-latest
 
+    # Azure signs for this environment only, and only main and version tags can use it. Pull requests do without.
+    environment:
+      name: ${{ github.event_name != 'pull_request' && 'release' || '' }}
+      deployment: false
+
+    permissions:
+      contents: read
+      id-token: write
+
     outputs:
       version: ${{ steps.version.outputs.version }}
+      signed: ${{ env.Signed }}
+
+    env:
+      Signed: ${{ vars.SIGNING_ACCOUNT != '' }}
+      Sign: >-
+        sign code artifact-signing --azure-credential-type azure-cli
+        --artifact-signing-endpoint ${{ vars.SIGNING_ENDPOINT }}
+        --artifact-signing-account ${{ vars.SIGNING_ACCOUNT }}
+        --artifact-signing-certificate-profile ${{ vars.SIGNING_PROFILE }}
 
     steps:
     - name: Checkout
@@ -71,8 +91,29 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
         }
 
+    - name: Sign in to Azure
+      if: env.Signed == 'true'
+      uses: azure/login@v3
+      with:
+        client-id: ${{ vars.AZURE_CLIENT_ID }}
+        tenant-id: ${{ vars.AZURE_TENANT_ID }}
+        allow-no-subscriptions: true
+
+    # Smart App Control checks libraries as well as programs. About 50 of them need a new signature, because compiling
+    # the app for a faster start removes the one they came with.
+    - name: Sign the app
+      if: env.Signed == 'true'
+      working-directory: publish
+      run: |
+        dotnet tool install --global sign --version 0.9.1-beta.26622.4
+        $files = Get-ChildItem -Recurse -Include *.exe, *.dll | Where-Object { (Get-AuthenticodeSignature $_).Status -ne 'Valid' }
+        $sign, $options = -split $env:Sign
+        & $sign $options ($files | Resolve-Path -Relative)
+
     - name: Build the setup program
-      run: iscc /Qp "/DVersion=${{ steps.version.outputs.version }}" installer\UsbInspector.iss
+      run: |
+        $signing = if ($env:Signed -eq 'true') { '/DSigned', "/Sazure=$env:Sign `$f" }
+        iscc /Qp "/DVersion=${{ steps.version.outputs.version }}" @signing installer\UsbInspector.iss
 
     - name: Keep the setup program
       uses: actions/upload-artifact@v7
@@ -109,6 +150,14 @@ jobs:
       run: |
         $setup = Start-Process (Get-Item *-setup.exe) '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=setup.log' -Wait -PassThru
         if ($setup.ExitCode) { Get-Content setup.log; throw "Setup failed with code $($setup.ExitCode)." }
+
+    # Signing certificates last three days. A signature only stays good after that if it has a timestamp.
+    - name: Check the signatures
+      if: needs.build.outputs.signed == 'true'
+      run: |
+        $files = @(Get-Item *-setup.exe) + @(Get-ChildItem $env:App_Folder -Recurse -Include *.exe, *.dll)
+        $bad = $files | Get-AuthenticodeSignature | Where-Object { $_.Status -ne 'Valid' -or -not $_.TimeStamperCertificate }
+        if ($bad) { $bad | Format-List Path, Status, StatusMessage; throw "$(@($bad).Count) files aren't properly signed." }
 
     # Arm64 PCs can run x64 programs too, so check that this is the version made for the PC.
     - name: Start
@@ -166,4 +215,4 @@ jobs:
         NOTES: |
           Download **UsbInspector-${{ needs.build.outputs.version }}-setup.exe** and run it. It works on x64 and Arm64 PCs with Windows 10 version 1809 or later, and nothing else needs installing first.
 
-          It isn't signed, so Windows may say that it protected your PC. Choose **More info**, then **Run anyway**.
+          ${{ needs.build.outputs.signed == 'true' && 'It''s signed, but it''s also new, so' || 'It isn''t signed, so' }} Windows may say that it protected your PC. Choose **More info**, then **Run anyway**.
