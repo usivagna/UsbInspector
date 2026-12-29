@@ -126,8 +126,7 @@ a pre-release.
 
 Signing needs an [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/quickstart) account with a
 Public Trust certificate profile. Microsoft checks your identity first, and every signed file then shows your legal
-name, city, state or province, and country. The Azure subscription has to be pay-as-you-go. Free trials and Visual
-Studio credit don't work.
+name, city, state or province, and country. Free, trial and sponsored Azure subscriptions aren't supported.
 
 The workflow signs releases as soon as the `release` environment on GitHub has these variables. If signing fails, it
 publishes nothing. To go back to unsigned releases, delete `SIGNING_ACCOUNT`.
