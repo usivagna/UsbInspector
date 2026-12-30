@@ -1,4 +1,5 @@
 using UsbInspector.Core.Models;
+using UsbInspector.Core.Services;
 
 namespace UsbInspector.Core.Tests;
 
@@ -78,6 +79,13 @@ internal static class Usb
     }
 
     private static string HubPath(string name, UsbSpeed speed) => $"USB#{name}#{speed}#{{hub}}";
+
+    /// <summary>What Windows reports when a device made by <see cref="Plug"/> comes or goes.</summary>
+    public static UsbDeviceEvent Event(string name, UsbSpeed speed, bool arrived, string interfaceClass = "{a5dcbf10-6530-11d2-901f-00c04fb951ed}") => new()
+    {
+        Kind = arrived ? UsbDeviceEventKind.InterfaceArrived : UsbDeviceEventKind.InterfaceRemoved,
+        Subject = $@"\\?\USB#{name}#{speed}#{interfaceClass}",
+    };
 
     public static UsbNode Usb4Router(string name, params UsbNode[] connected)
     {

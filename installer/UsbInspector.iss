@@ -56,3 +56,99 @@ Name: "{autoprograms}\USB Inspector"; Filename: "{app}\UsbInspector.App.exe"
 
 [Run]
 Filename: "{app}\UsbInspector.App.exe"; Description: "{cm:LaunchProgram,USB Inspector}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+const
+  WM_CLOSE = $0010;
+
+function AppFile: String;
+begin
+  Result := ExpandConstant('{app}\UsbInspector.App.exe');
+end;
+
+// Windows doesn't let anyone write to a program that is running, no matter who started it.
+function IsAppRunning: Boolean;
+begin
+  Result := False;
+  if FileExists(AppFile) then
+    try
+      TFileStream.Create(AppFile, fmOpenReadWrite).Free;
+    except
+      Result := True;
+    end;
+end;
+
+// The app can be running with nothing to show for it but an icon next to the clock, and Windows won't replace or
+// delete a program that is running. This is the window behind that icon; see TrayIcon.
+procedure QuitApp;
+var
+  Window: HWND;
+  Tries: Integer;
+begin
+  Tries := 0;
+  while IsAppRunning and (Tries < 100) do
+  begin
+    Window := FindWindowByClassName('UsbInspector.Tray');
+    if Window <> 0 then
+      PostMessage(Window, WM_CLOSE, 0, 0);
+    Sleep(100);
+    Tries := Tries + 1;
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  QuitApp;
+  Result := '';
+end;
+
+function IsId(Value: String): Boolean;
+begin
+  Result := (Length(Value) = 38) and (Value[1] = '{');
+end;
+
+// Takes back what the app has told Windows about itself: to start it at sign-in, and to show its notifications. The
+// Windows App SDK keeps the latter under two IDs that it makes up, the first of which is filed under the app's path.
+procedure ForgetApp(User: String);
+var
+  CurrentVersion, Command, Classes, Apps, Path, App, Activator: String;
+begin
+  CurrentVersion := User + '\Software\Microsoft\Windows\CurrentVersion\';
+  if RegQueryStringValue(HKU, CurrentVersion + 'Run', 'USB Inspector', Command) and (Pos(Lowercase(AppFile), Lowercase(Command)) > 0) then
+  begin
+    RegDeleteValue(HKU, CurrentVersion + 'Run', 'USB Inspector');
+    RegDeleteValue(HKU, CurrentVersion + 'Explorer\StartupApproved\Run', 'USB Inspector');
+  end;
+
+  Classes := User + '\Software\Classes\';
+  Apps := Classes + 'AppUserModelId\';
+  Path := AppFile;
+  StringChangeEx(Path, '\', '.', True);
+  if RegQueryStringValue(HKU, Apps + Path, 'NotificationGUID', App) and IsId(App) then
+  begin
+    if RegQueryStringValue(HKU, Apps + App, 'CustomActivator', Activator) and IsId(Activator) then
+      RegDeleteKeyIncludingSubkeys(HKU, Classes + 'CLSID\' + Activator);
+    RegDeleteKeyIncludingSubkeys(HKU, Apps + App);
+    RegDeleteKeyIncludingSubkeys(HKU, Apps + Path);
+  end;
+end;
+
+// The app may have been used by someone else than the administrator who is removing it. This covers everyone who is
+// signed in.
+procedure ForgetAppForEveryone;
+var
+  Users: TArrayOfString;
+  I: Integer;
+begin
+  if RegGetSubkeyNames(HKU, '', Users) then
+    for I := 0 to GetArrayLength(Users) - 1 do
+      ForgetApp(Users[I]);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    QuitApp;
+  if CurUninstallStep = usPostUninstall then
+    ForgetAppForEveryone;
+end;

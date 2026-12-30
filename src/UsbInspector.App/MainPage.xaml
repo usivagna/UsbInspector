@@ -131,6 +131,7 @@
                         <views:Usb4View x:Name="Usb4Page" Grid.Row="1" Visibility="Collapsed" />
                         <views:HealthView x:Name="HealthPage" Grid.Row="1" Visibility="Collapsed" />
                         <views:ActivityView x:Name="ActivityPage" Grid.Row="1" Visibility="Collapsed" />
+                        <views:SettingsView x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" />
 
                     </Grid>
                 </SplitView>

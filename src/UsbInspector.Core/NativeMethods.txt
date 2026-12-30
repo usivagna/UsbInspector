@@ -29,10 +29,12 @@ CM_Get_DevNode_Status
 CM_Locate_DevNodeW
 CM_Register_Notification
 CM_Unregister_Notification
+CMP_WaitNoPendingInstallEvents
 CM_MapCrToWin32Err
 CM_NOTIFY_FILTER
 CM_NOTIFY_EVENT_DATA
 CM_LOCATE_DEVNODE_FLAGS
+WAIT_EVENT
 
 // ---- Device properties (DEVPKEYs) ----
 DEVPKEY_Device_DeviceDesc
@@ -125,3 +127,34 @@ OpenProcessToken
 GetTokenInformation
 TOKEN_ACCESS_MASK
 TOKEN_ELEVATION
+
+// ---- The icon next to the clock ----
+Shell_NotifyIcon
+RegisterClassEx
+CreateWindowEx
+DestroyWindow
+DefWindowProc
+RegisterWindowMessage
+ChangeWindowMessageFilterEx
+LoadImage
+GetSystemMetrics
+CreatePopupMenu
+AppendMenu
+SetMenuDefaultItem
+TrackPopupMenu
+DestroyMenu
+PostMessage
+NIN_SELECT
+NIN_BALLOONUSERCLICK
+NOTIFYICON_VERSION_4
+WM_APP
+WM_NULL
+WM_CLOSE
+WM_ENDSESSION
+WM_CONTEXTMENU
+
+// ---- Bringing a window to the front, also for another copy of the app ----
+SetForegroundWindow
+AllowSetForegroundWindow
+FindWindow
+GetWindowThreadProcessId

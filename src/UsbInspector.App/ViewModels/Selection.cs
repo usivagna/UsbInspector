@@ -28,14 +28,20 @@ public sealed record Selection(SelectionKind Kind, string Key)
     public bool IsSameAs(Selection other) => Kind == other.Kind && PhysicalPort.SharesId(Key, other.Key);
 
     /// <summary>This selection as another scan identifies it, or unchanged when the item isn't there.</summary>
-    public Selection UpdatedFor(PhysicalTopology topology)
+    public Selection UpdatedFor(PhysicalTopology topology) => FindIn(topology) ?? this;
+
+    /// <summary>This selection as another scan identifies it, or null when the item isn't there.</summary>
+    public Selection? FindIn(PhysicalTopology topology)
     {
-        IEnumerable<Selection> candidates = Kind switch
+        return Kind switch
         {
-            SelectionKind.Socket => topology.AllPorts().Select(For),
-            SelectionKind.Device => topology.AllPorts().SelectMany(p => p.Devices).Select(For),
-            _ => [],
+            SelectionKind.Socket => topology.AllPorts().Select(For).FirstOrDefault(IsSameAs),
+            SelectionKind.Device => topology.AllDevices().Select(d => For(d.Device)).FirstOrDefault(IsSameAs) ?? FindByPort(),
+            _ => this,
         };
-        return candidates.FirstOrDefault(IsSameAs) ?? this;
+
+        // A device that was selected before Windows had installed it has an ID of its own now.
+        Selection? FindByPort() => topology.AllDevices().Where(d => PhysicalPort.SharesId(PhysicalPort.JoinIds(d.Device.PortIds), Key))
+            .Select(d => For(d.Device)).FirstOrDefault();
     }
 }

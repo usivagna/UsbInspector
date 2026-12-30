@@ -3,8 +3,8 @@
 # To make a release, run this workflow from the Actions tab and type a version number such as 1.2.0, or push a tag
 # such as v1.2.0. A version such as 1.2.0-beta.1 becomes a pre-release.
 #
-# One setup program covers x64 and Arm64 PCs. It has to install, start and uninstall on both before anything is
-# published. Pull requests that change how it is made go through the same steps, but publish nothing.
+# One setup program covers x64 and Arm64 PCs. It has to install, start, run in the background and uninstall on both
+# before anything is published. Pull requests that change how it is made go through the same steps, but publish nothing.
 #
 # Releases are signed once that is set up. The README says how, under "Sign releases".
 
@@ -139,6 +139,7 @@ jobs:
 
     env:
       App_Folder: C:\Program Files\USB Inspector
+      Startup_Apps: HKCU:\Software\Microsoft\Windows\CurrentVersion\Run
 
     steps:
     - name: Get the setup program
@@ -178,10 +179,29 @@ jobs:
         if ($app.MainWindowTitle -ne 'USB Inspector') { throw "The app didn't open. Its window says '$($app.MainWindowTitle)'." }
         Stop-Process $app
 
-    - name: Uninstall
+    # This is how Windows starts it when the user signs in. It stays running, for the next step to deal with.
+    - name: Start in the background
+      run: |
+        $exe = "$env:App_Folder\UsbInspector.App.exe"
+        Set-ItemProperty $env:Startup_Apps 'USB Inspector' "`"$exe`" --background"
+        $app = Start-Process $exe '--background' -PassThru
+        Start-Sleep 15
+        $app.Refresh()
+        if ($app.HasExited) { throw "The app closed by itself, with code 0x$($app.ExitCode.ToString('X8'))." }
+        if ($app.MainWindowHandle -ne 0) { throw "The app opened a window that says '$($app.MainWindowTitle)'." }
+
+        # Starting it again has to bring up the window of the copy that is running, not a second copy.
+        Start-Process $exe -Wait
+        Start-Sleep 5
+        $app.Refresh()
+        if ($app.MainWindowTitle -ne 'USB Inspector') { throw "The app didn't show its window." }
+
+    - name: Uninstall while it is running
       run: |
         Start-Process "$env:App_Folder\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+        if (Get-Process UsbInspector.App -ErrorAction SilentlyContinue) { throw 'The app is still running.' }
         if (Test-Path $env:App_Folder) { throw 'Uninstalling left files behind.' }
+        if ((Get-Item $env:Startup_Apps).GetValue('USB Inspector')) { throw 'Windows would still try to start the app.' }
 
   release:
 

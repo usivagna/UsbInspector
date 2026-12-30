@@ -151,7 +151,14 @@ public sealed class PhysicalDevice
 
     public IEnumerable<string> InstanceIds => Nodes.Select(n => n.InstanceId).OfType<string>();
 
-    /// <summary>The logical ports it is on, which is all there is to know it by when Windows couldn't identify it.</summary>
+    /// <summary>The same, and those of the parts Windows lists on their own, such as the disk in a drive.</summary>
+    public IEnumerable<string> InstanceIdsWithParts
+        => InstanceIds.Concat(Nodes.SelectMany(n => n.Functions).Select(f => f.InstanceId).OfType<string>());
+
+    /// <summary>
+    /// The logical ports it is on, which is all there is to know it by when Windows couldn't identify it or hasn't
+    /// installed it yet.
+    /// </summary>
     public IReadOnlyList<string> PortIds { get; init; } = [];
 
     /// <summary>Its instance IDs, or else its ports.</summary>

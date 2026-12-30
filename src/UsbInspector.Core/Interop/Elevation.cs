@@ -4,12 +4,31 @@ using Windows.Win32.Security;
 
 namespace UsbInspector.Core.Interop;
 
-/// <summary>Determines whether the current process is running elevated (as Administrator).</summary>
+/// <summary>Determines whether a process is running elevated (as Administrator).</summary>
 public static class Elevation
 {
-    public static unsafe bool IsProcessElevated()
+    public static bool IsProcessElevated() => IsElevated(PInvoke.GetCurrentProcess());
+
+    /// <summary>The same for another process. Returns false for one that has ended.</summary>
+    public static bool IsProcessElevated(uint processId)
     {
-        HANDLE process = PInvoke.GetCurrentProcess();
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById((int)processId);
+            return IsElevated((HANDLE)process.Handle);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return true; // out of reach for this process, so it has more rights
+        }
+    }
+
+    private static unsafe bool IsElevated(HANDLE process)
+    {
         HANDLE token;
         if (!PInvoke.OpenProcessToken(process, TOKEN_ACCESS_MASK.TOKEN_QUERY, &token))
         {

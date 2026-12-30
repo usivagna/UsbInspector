@@ -64,6 +64,19 @@ public class InspectorTests
     }
 
     [Fact]
+    public void ASelectedDeviceStaysSelectedOnceWindowsHasInstalledIt()
+    {
+        UsbNode installing = Usb.Port(1, Usb2).Plug("Drive", UsbSpeed.High), installed = Usb.Port(1, Usb2).Plug("Drive", UsbSpeed.High);
+        installing.InstanceId = null;
+        static PhysicalTopology Build(UsbNode port) => PhysicalTopologyBuilder.Build(Usb.Snapshot(Usb.Controller("A", port)));
+
+        Selection selected = Selection.For(Build(installing).Ports[0].Devices[0]);
+
+        Assert.Equal(new Selection(SelectionKind.Device, installed.InstanceId!), selected.UpdatedFor(Build(installed)));
+        Assert.Null(selected.FindIn(Build(Usb.Port(1, Usb2))));
+    }
+
+    [Fact]
     public void ASelectedSocketStaysSelectedWhenAHubRevealsItsOtherPort()
     {
         UsbSnapshot empty = Usb.Snapshot(Usb.Controller("A", Usb.Port(3, Usb2), Usb.Port(16, Usb3)));

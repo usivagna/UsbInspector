@@ -9,6 +9,7 @@ namespace UsbInspector_App;
 public sealed partial class MainPage : Page
 {
     private readonly Dictionary<object, FrameworkElement> _pages;
+    private Task? _start;
 
     public MainPage()
     {
@@ -33,7 +34,7 @@ public sealed partial class MainPage : Page
 
         // In a narrow window the inspector is a drawer that starts closed, so choosing something has to open it.
         // This can't be a visual state setter: closing the drawer by hand would outlive a return to a wide window.
-        SizeStates.CurrentStateChanged += (_, e) => InspectorPane.IsPaneOpen = e.NewState == Wide;
+        SizeStates.CurrentStateChanged += (_, _) => UpdateInspectorPane();
         ViewModel.Selected += () => InspectorPane.IsPaneOpen = true;
         ViewModel.PropertyChanged += (_, e) =>
         {
@@ -42,17 +43,79 @@ public sealed partial class MainPage : Page
                 Nav.SelectedItem = PortsItem;
             }
         };
-        Loaded += OnLoaded;
+        Loaded += async (_, _) => await StartAsync();
     }
 
     public MainPageViewModel ViewModel { get; } = new();
 
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private bool IsShowingSettings => SettingsPage.Visibility == Visibility.Visible;
+
+    /// <summary>Takes the first scan. In the background that happens before the page is ever seen.</summary>
+    public Task StartAsync() => _start ??= StartOnceAsync();
+
+    private async Task StartOnceAsync()
     {
-        Loaded -= OnLoaded;
-        if (App.FileToOpen is not string file || !await ViewModel.OpenFileAsync(file))
+        if (App.FileToOpen is string file)
+        {
+            await ViewModel.OpenFileAsync(file);
+        }
+
+        await ViewModel.ScanAsync();
+    }
+
+    /// <summary>Adds the Settings page. Only the copy of the app that runs in the background has one.</summary>
+    public void UseSettings(SettingsViewModel settings)
+    {
+        SettingsPage.ViewModel = settings;
+        Nav.IsSettingsVisible = true;
+    }
+
+    public void ShowSettings() => WhenLoaded(() => Nav.SelectedItem = Nav.SettingsItem);
+
+    /// <summary>Goes to what a notification was about. That is always this PC, even if a saved snapshot is on screen.</summary>
+    public async Task ShowAsync(NoticeTarget target)
+    {
+        await StartAsync();
+        if (ViewModel.IsViewingFile)
         {
             await ViewModel.RefreshCommand.ExecuteAsync(null);
+        }
+
+        WhenLoaded(() =>
+        {
+            if (target.Page == NoticePage.Map && target.Selection.FindIn(ViewModel.Topology!) is { } selection)
+            {
+                ShowOnMap(selection);
+            }
+            else
+            {
+                // What is no longer there can't be on the map, but the activity list tells what became of it.
+                Nav.SelectedItem = target.Page == NoticePage.Health ? HealthItem : ActivityItem;
+            }
+        });
+    }
+
+    /// <summary>What can be changed elsewhere, or by time going by, is looked at again when the user comes back.</summary>
+    public void OnReturned()
+    {
+        ViewModel.UpdateDates();
+        SettingsPage.ViewModel?.Refresh();
+    }
+
+    private void WhenLoaded(Action action)
+    {
+        if (IsLoaded)
+        {
+            action();
+            return;
+        }
+
+        Loaded += OnLoaded;
+
+        void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            Loaded -= OnLoaded;
+            action();
         }
     }
 
@@ -67,7 +130,16 @@ public sealed partial class MainPage : Page
         {
             page.Visibility = item == sender.SelectedItem ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        if (args.IsSettingsSelected != IsShowingSettings)
+        {
+            SettingsPage.Visibility = args.IsSettingsSelected ? Visibility.Visible : Visibility.Collapsed;
+            UpdateInspectorPane();
+        }
     }
+
+    /// <summary>Settings are about the app, so there is nothing to inspect next to them.</summary>
+    private void UpdateInspectorPane() => InspectorPane.IsPaneOpen = SizeStates.CurrentState == Wide && !IsShowingSettings;
 
     private void ShowOnMap(Selection selection)
     {
@@ -110,5 +182,5 @@ public sealed partial class MainPage : Page
 
     private void Notice_Closed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.Notice = null;
 
-    private void ShowNotice_Click(object sender, RoutedEventArgs e) => ShowOnMap(ViewModel.NoticeTarget);
+    private void ShowNotice_Click(object sender, RoutedEventArgs e) => ShowOnMap(ViewModel.NoticeSelection);
 }
