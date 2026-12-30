@@ -53,39 +53,43 @@ public sealed class ActivityItem
 {
     public ActivityItem(DeviceChange change)
     {
-        Time = DateTimeOffset.Now;
-        Text = change.Kind switch
-        {
-            DeviceChangeKind.Connected => $"{change.Device.Name} connected",
-            DeviceChangeKind.Disconnected => $"{change.Device.Name} disconnected",
-            DeviceChangeKind.Moved => $"{change.Device.Name} moved",
-            _ => $"{change.Device.Name} changed speed",
-        };
+        Text = $"{change.Device.Name} {Verb(change.Kind)}";
         Detail = change.Detail;
         Glyph = change.Kind switch
         {
             DeviceChangeKind.Connected => "\uE710",
             DeviceChangeKind.Disconnected => "\uE738",
+            DeviceChangeKind.Reconnected => "\uE72C",
             _ => "\uE8AB",
         };
     }
 
     public ActivityItem(string text, string detail)
     {
-        Time = DateTimeOffset.Now;
         Text = text;
         Detail = detail;
         Glyph = "\uE7BA";
         IsWarning = true;
     }
 
-    public DateTimeOffset Time { get; }
-    public string TimeLabel => Time.ToString("T");
+    public DateTimeOffset Time { get; init; } = DateTimeOffset.Now;
+
+    /// <summary>The time, with the day once that isn't today any more. The app can run for days in the background.</summary>
+    public string TimeLabel => Time.Date == DateTimeOffset.Now.Date ? Time.ToString("T") : $"{Time:d MMM}, {Time:t}";
     public string Text { get; }
     public string Detail { get; }
     public string Glyph { get; }
     public bool IsWarning { get; }
     public override string ToString() => $"{TimeLabel}, {Text}, {Detail}";
+
+    public static string Verb(DeviceChangeKind kind) => kind switch
+    {
+        DeviceChangeKind.Connected => "connected",
+        DeviceChangeKind.Disconnected => "disconnected",
+        DeviceChangeKind.Moved => "moved",
+        DeviceChangeKind.Reconnected => "reconnected",
+        _ => "changed speed",
+    };
 }
 
 /// <summary>A search suggestion.</summary>

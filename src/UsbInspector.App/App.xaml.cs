@@ -1,4 +1,6 @@
 using Microsoft.UI.Xaml;
+using UsbInspector.Core.Services;
+using UsbInspector_App.Background;
 
 // To learn more about WinUI, the WinUI project structure,
 // and more about our project templates, see: http://aka.ms/winui-project-info.
@@ -10,11 +12,13 @@ namespace UsbInspector_App;
 /// </summary>
 public partial class App : Application
 {
+    private static BackgroundMode? s_background;
+
     /// <summary>
     /// The main application window. Use <c>App.Window</c> from any class that needs
     /// the window reference (for dialogs, pickers, interop, etc.).
     /// </summary>
-    public static Window Window { get; private set; } = null!;
+    public static MainWindow Window { get; private set; } = null!;
 
     /// <summary>
     /// The UI thread dispatcher. Use <c>App.DispatcherQueue</c> to marshal calls
@@ -49,10 +53,41 @@ public partial class App : Application
     /// Invoked when the application is launched.
     /// </summary>
     /// <param name="args">Details about the launch request and process.</param>
-    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
+    protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
+        bool staysHidden = Environment.GetCommandLineArgs().Contains(StartupEntry.BackgroundArgument);
+        bool isFirst = SingleInstance.Claim();
+        if (!isFirst && FileToOpen is null)
+        {
+            if (!staysHidden)
+            {
+                SingleInstance.ShowOther();
+            }
+
+            Exit();
+            return;
+        }
+
         Window = new MainWindow();
         DispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        if (isFirst)
+        {
+            // Any other copy is only there to show a saved snapshot, and is gone once its window is closed.
+            s_background = new BackgroundMode(Window);
+            if (staysHidden)
+            {
+                await Window.Page.StartAsync();
+                return;
+            }
+        }
+
         Window.Activate();
+    }
+
+    /// <summary>Ends the app even if closing its window wouldn't.</summary>
+    public static void Quit()
+    {
+        s_background?.Dispose();
+        Current.Exit();
     }
 }

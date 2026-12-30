@@ -74,6 +74,55 @@ public class DeviceChangeTests
         Assert.Equal((DeviceChangeKind.Disconnected, "Phone"), (change.Kind, change.Device.Name));
     }
 
+    [Fact]
+    public void ADockThatDropsOffAndComesBackIsOneChange()
+    {
+        static UsbNode[] Ports() => [Usb.Port(1, Usb2).PlugHub("Dock", UsbSpeed.High, Dock, Usb.Port(1, Usb2).Plug("Mouse", UsbSpeed.Full))];
+        UsbDeviceEvent[] gone = [Usb.Event("Mouse", UsbSpeed.Full, arrived: false), Usb.Event("Dock", UsbSpeed.High, arrived: false)];
+        UsbDeviceEvent[] back = [Usb.Event("Dock", UsbSpeed.High, arrived: true), Usb.Event("Mouse", UsbSpeed.Full, arrived: true)];
+
+        DeviceChange change = Assert.Single(Compare(Ports(), Ports(), [.. gone, .. back]));
+
+        Assert.Equal((DeviceChangeKind.Reconnected, "Dock", "USB port, 480 Mbps, with 1 device"), (change.Kind, change.Device.Name, change.Detail));
+        Assert.Empty(Compare(Ports(), Ports(), back)); // it was only slow to report that it is ready
+    }
+
+    [Theory]
+    [InlineData(0x6001)]
+    [InlineData(0x6010, DeviceChangeKind.Disconnected, DeviceChangeKind.Connected)] // something else, plugged in faster than a scan
+    public void ADeviceIsStillTheSameOnceWindowsHasInstalledIt(int productBefore, params DeviceChangeKind[] expected)
+    {
+        static UsbNode Adapter(int product, string? instanceId)
+        {
+            UsbNode port = Usb.Port(1, Usb2).Plug("Serial adapter", UsbSpeed.Full);
+            port.InstanceId = instanceId;
+            port.DeviceDescriptor = new UsbDeviceDescriptorInfo { IdVendor = 0x0403, IdProduct = (ushort)product };
+            return port;
+        }
+
+        UsbNode installing = Adapter(productBefore, instanceId: null), installed = Adapter(0x6001, @"USB\VID_0403&PID_6001\A1");
+
+        Assert.Equal([DeviceChangeKind.Connected], Compare([Usb.Port(1, Usb2)], [installing]).Select(c => c.Kind));
+        Assert.Equal(expected, Compare([installing], [installed]).Select(c => c.Kind));
+    }
+
+    [Fact]
+    public void AUsb4DeviceIsDescribedByItsLinkRatherThanByTheUsb3InsideIt()
+    {
+        static PhysicalTopology Build(params UsbNode[] connected)
+        {
+            UsbSnapshot snapshot = Usb.Snapshot(Usb.Controller("A", Usb.Port(1, Usb2, typeC: true)));
+            snapshot.Usb4HostRouters.Add(Usb.Usb4Router("B", connected));
+            return PhysicalTopologyBuilder.Build(snapshot);
+        }
+
+        UsbNode ssd = Usb.Usb4Device("SSD", "1:0:0:0:0:0:0");
+        ssd.Speed = UsbSpeed.SuperPlus;
+        ssd.Usb4!.CurrentBandwidthDownGbps = 40;
+
+        Assert.EndsWith("40 Gbps", Assert.Single(SnapshotDiff.Compare(Build(), Build(ssd))).Detail);
+    }
+
     [Theory]
     [InlineData(20, 3)]
     [InlineData(45, null)] // the first arrival is over a minute old by the third
@@ -93,10 +142,43 @@ public class DeviceChangeTests
         Assert.Equal(expected, result);
 
         static UsbDeviceEvent Arrival(DateTimeOffset time, string interfaceClass)
-            => new() { Arrived = true, TimestampUtc = time, SymbolicLink = $@"\\?\USB#VID_0781&PID_5581#4C53#{interfaceClass}" };
+            => new() { Kind = UsbDeviceEventKind.InterfaceArrived, TimestampUtc = time, Subject = $@"\\?\USB#VID_0781&PID_5581#4C53#{interfaceClass}" };
     }
 
-    private static IReadOnlyList<DeviceChange> Compare(UsbNode[] before, UsbNode[] after) => SnapshotDiff.Compare(
+    [Theory]
+    [InlineData(@"USB\VID_0000&PID_0002\5&1", 3)]
+    [InlineData(@"USB\VID_0781&PID_5581\4C53", null)] // its interface is what counts, so this would count it twice
+    public void ADeviceThatWindowsCannotIdentifyCountsToo(string instanceId, int? expected)
+    {
+        var tracker = new ConnectionStabilityTracker();
+        int? result = null;
+        for (int i = 0; i < 3; i++)
+        {
+            result = tracker.Record(new UsbDeviceEvent
+            {
+                Kind = UsbDeviceEventKind.DeviceFound, Subject = instanceId, TimestampUtc = DateTimeOffset.UnixEpoch.AddSeconds(i),
+            });
+        }
+
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void ADeviceIsUnstableUntilItHasStayedPutForAMinute()
+    {
+        var tracker = new ConnectionStabilityTracker();
+        DateTimeOffset start = DateTimeOffset.UnixEpoch;
+        Assert.False(tracker.IsUnstable("drive", start));
+        foreach (int second in new[] { 0, 10, 20, 75 }) // by 75 only one other arrival is left, but it hasn't been quiet
+        {
+            tracker.Record("drive", start.AddSeconds(second));
+        }
+
+        Assert.True(tracker.IsUnstable("drive", start.AddSeconds(135)));
+        Assert.False(tracker.IsUnstable("drive", start.AddSeconds(136)));
+    }
+
+    private static IReadOnlyList<DeviceChange> Compare(UsbNode[] before, UsbNode[] after, UsbDeviceEvent[]? events = null) => SnapshotDiff.Compare(
         PhysicalTopologyBuilder.Build(Usb.Snapshot(Usb.Controller("A", before))),
-        PhysicalTopologyBuilder.Build(Usb.Snapshot(Usb.Controller("A", after))));
+        PhysicalTopologyBuilder.Build(Usb.Snapshot(Usb.Controller("A", after))), events);
 }

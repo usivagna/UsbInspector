@@ -8,6 +8,9 @@ public enum DeviceChangeKind
     Disconnected,
     Moved,
     SpeedChanged,
+
+    /// <summary>Dropped off and came back between two scans, so the scans alone look the same.</summary>
+    Reconnected,
 }
 
 /// <summary>One human-sized change between two scans, e.g. "SanDisk Ultra, connected, USB-C port at 5 Gbps".</summary>
@@ -20,9 +23,11 @@ public sealed record DeviceChange(DeviceChangeKind Kind, PhysicalDevice Device, 
 /// </summary>
 public static class SnapshotDiff
 {
-    public static IReadOnlyList<DeviceChange> Compare(PhysicalTopology before, PhysicalTopology after)
+    /// <param name="events">What Windows reported between the two scans.</param>
+    public static IReadOnlyList<DeviceChange> Compare(PhysicalTopology before, PhysicalTopology after, IEnumerable<UsbDeviceEvent>? events = null)
     {
         var changes = new List<DeviceChange>();
+        HashSet<string> returned = FindReturned(events ?? []);
         Dictionary<string, (PhysicalPort Port, PhysicalDevice Device)> old = Index(before);
         Dictionary<string, (PhysicalPort Port, PhysicalDevice Device)> current = Index(after);
 
@@ -51,6 +56,11 @@ public static class SnapshotDiff
                 {
                     Add(DeviceChangeKind.SpeedChanged, $"{UsbSpeeds.Rate(was)} → {UsbSpeeds.Rate(now)}");
                 }
+                else if (returned.Overlaps(device.InstanceIds)
+                    && !after.PathTo(device.Primary).SkipLast(1).Any(hub => returned.Overlaps(hub.Device.InstanceIds)))
+                {
+                    Add(DeviceChangeKind.Reconnected, Describe(device, after, withSpeed: true));
+                }
 
                 return false;
 
@@ -68,21 +78,48 @@ public static class SnapshotDiff
                 return false;
             }
 
-            var details = new List<string> { topology.DescribePlace(device.Primary) };
-            if (kind == DeviceChangeKind.Connected && UsbSpeeds.Rate(FastestLink(device)) is { Length: > 0 } rate)
-            {
-                details.Add(rate);
-            }
-
-            int behind = device.Ports.SelectMany(p => p.Devices).Sum(CountAll);
-            if (behind > 0)
-            {
-                details.Add(behind == 1 ? "with 1 device" : $"with {behind} devices");
-            }
-
-            changes.Add(new DeviceChange(kind, device, string.Join(", ", details), socket));
+            changes.Add(new DeviceChange(kind, device, Describe(device, topology, withSpeed: kind == DeviceChangeKind.Connected), socket));
             return true;
         }
+    }
+
+    private static string Describe(PhysicalDevice device, PhysicalTopology topology, bool withSpeed)
+    {
+        var details = new List<string> { topology.DescribePlace(device.Primary) };
+        double? usb4Link = device.Nodes.Select(n => n.Usb4?.CurrentBandwidthDownGbps).FirstOrDefault(gbps => gbps is not null);
+        string rate = usb4Link is double gbps ? UsbSpeeds.Gbps(gbps) : UsbSpeeds.Rate(FastestLink(device));
+        if (withSpeed && rate.Length > 0)
+        {
+            details.Add(rate);
+        }
+
+        int behind = device.Ports.SelectMany(p => p.Devices).Sum(CountAll);
+        if (behind > 0)
+        {
+            details.Add(behind == 1 ? "with 1 device" : $"with {behind} devices");
+        }
+
+        return string.Join(", ", details);
+    }
+
+    /// <summary>The instance IDs of devices that went away and then came back.</summary>
+    private static HashSet<string> FindReturned(IEnumerable<UsbDeviceEvent> events)
+    {
+        var gone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var returned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (UsbDeviceEvent e in events.Where(e => e.IsWholeDevice))
+        {
+            if (!e.Arrived)
+            {
+                gone.Add(e.InstanceId!);
+            }
+            else if (gone.Contains(e.InstanceId!))
+            {
+                returned.Add(e.InstanceId!);
+            }
+        }
+
+        return returned;
     }
 
     /// <summary>Visits devices outermost first; returning true stops the walk from going behind that device.</summary>
@@ -104,7 +141,7 @@ public static class SnapshotDiff
         {
             foreach (PhysicalDevice device in port.Devices)
             {
-                foreach (string id in device.Ids)
+                foreach (string id in device.InstanceIds.Concat(device.PortIds))
                 {
                     index[id] = (port, device);
                 }
@@ -117,15 +154,36 @@ public static class SnapshotDiff
     private static (PhysicalPort Port, PhysicalDevice Device)? Match(
         PhysicalDevice device, Dictionary<string, (PhysicalPort, PhysicalDevice)> index)
     {
-        foreach (string id in device.Ids)
+        foreach (string id in device.InstanceIds.Concat(device.PortIds))
         {
-            if (index.TryGetValue(id, out (PhysicalPort, PhysicalDevice) match))
+            if (index.TryGetValue(id, out (PhysicalPort, PhysicalDevice Device) match) && IsSame(device, match.Device))
             {
                 return match;
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Whether two devices that have an ID in common are the same one. If all they share is the port, that takes
+    /// more: a new device has no instance ID until Windows has installed it, but must be of the same model.
+    /// </summary>
+    private static bool IsSame(PhysicalDevice a, PhysicalDevice b)
+    {
+        if (a.InstanceIds.Any() && b.InstanceIds.Any())
+        {
+            return a.InstanceIds.Intersect(b.InstanceIds, StringComparer.OrdinalIgnoreCase).Any();
+        }
+
+        return (a.Failure, b.Failure) switch
+        {
+            (null, null) => a.Nodes.Select(Model).Intersect(b.Nodes.Select(Model)).Any(),
+            (not null, not null) => true,
+            _ => false,
+        };
+
+        static (ushort?, ushort?) Model(UsbNode node) => (node.DeviceDescriptor?.IdVendor, node.DeviceDescriptor?.IdProduct);
     }
 
     private static UsbSpeed FastestLink(PhysicalDevice device) => device.Nodes.Max(n => n.Speed);

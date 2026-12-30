@@ -57,6 +57,7 @@ public static class HealthAnalyzer
             {
                 yield return new Finding
                 {
+                    Id = IdFor($"{at.Device.Failure}", at.Device),
                     Severity = FindingSeverity.Problem,
                     Title = t.Title,
                     Explanation = t.Explanation,
@@ -76,27 +77,31 @@ public static class HealthAnalyzer
                 // When the device itself has failed, its functions fail with it; one finding is enough.
                 if (node.Pnp?.ProblemCode is uint code and not 0)
                 {
-                    yield return Problem(node, at.Device.Name, code, at.BuiltInTo);
+                    yield return Problem(node, at.Device.Name, code, at.BuiltInTo, node.InstanceId ?? at.Device.Id);
                     continue;
                 }
 
                 foreach (UsbFunctionInfo function in node.Functions.Where(f => f.ProblemCode is not null))
                 {
-                    yield return Problem(node, $"{function.Name} ({at.Device.Name})", function.ProblemCode!.Value, at.BuiltInTo);
+                    yield return Problem(node, $"{function.Name} ({at.Device.Name})", function.ProblemCode!.Value, at.BuiltInTo,
+                        function.InstanceId ?? $"{function.Name} of {node.InstanceId ?? at.Device.Id}");
                 }
             }
         }
 
-        static Finding Problem(UsbNode node, string name, uint code, string? builtInTo)
+        static Finding Problem(UsbNode node, string name, uint code, string? builtInTo, string subject)
         {
             DeviceProblem problem = DeviceProblem.FromCode(code, builtInTo);
+            bool isTurnedOff = code == 22;
             return new Finding
             {
-                Severity = code == 22 ? FindingSeverity.Warning : FindingSeverity.Problem,
-                Title = code == 22 ? $"{name} is turned off" : $"{name} isn't working",
+                Id = $"{(isTurnedOff ? "Disabled" : "Driver")}|{subject}",
+                Severity = isTurnedOff ? FindingSeverity.Warning : FindingSeverity.Problem,
+                Title = isTurnedOff ? $"{name} is turned off" : $"{name} isn't working",
                 Explanation = $"{problem.Meaning.TrimEnd('.')} (Device Manager code {code}).",
                 NextStep = problem.NextStep,
                 Node = node,
+                MayPass = problem.MayPass,
             };
         }
     }
@@ -129,6 +134,7 @@ public static class HealthAnalyzer
             {
                 yield return new Finding
                 {
+                    Id = IdFor("Usb3Speed", device),
                     Severity = FindingSeverity.Tip,
                     Title = $"{device.Name} could run at {UsbSpeeds.Rate(capable)}",
                     Explanation = $"It is connected at {UsbSpeeds.Rate(actual)}. The socket, a hub or the cable tops out below what the device supports.",
@@ -141,6 +147,7 @@ public static class HealthAnalyzer
             (string cause, string fix) = ExplainSlowLink(topology, at.Port, at.Place, device);
             yield return new Finding
             {
+                Id = IdFor("Usb2Speed", device),
                 Severity = FindingSeverity.Warning,
                 Title = $"{device.Name} is running at USB 2 speed",
                 Explanation = $"It supports {UsbSpeeds.Rate(capable)} but is connected at {UsbSpeeds.Rate(actual)}. {cause}",
@@ -175,6 +182,7 @@ public static class HealthAnalyzer
             {
                 return new Finding
                 {
+                    Id = IdFor("Usb4Speed", device, node),
                     Severity = FindingSeverity.Warning,
                     Title = $"{device.Name} is linked at {UsbSpeeds.Gbps(actual)}",
                     Explanation = $"It and the port it is plugged into both support {UsbSpeeds.Gbps(best)}, so the cable is the likely cause.",
@@ -217,6 +225,7 @@ public static class HealthAnalyzer
             {
                 yield return new Finding
                 {
+                    Id = IdFor($"{device.Failure}", device),
                     Severity = FindingSeverity.Problem,
                     Title = at.BuiltInTo is null ? $"{at.Place} was switched off to protect the PC" : $"Power was cut to {at.Subject}",
                     Explanation = "The device drew more current than it is allowed to.",
@@ -230,6 +239,7 @@ public static class HealthAnalyzer
             {
                 yield return new Finding
                 {
+                    Id = IdFor($"{device.Failure}", device),
                     Severity = FindingSeverity.Problem,
                     Title = $"Not enough power for {at.Subject}",
                     Explanation = "It asks for more current than its hub can supply.",
@@ -248,6 +258,7 @@ public static class HealthAnalyzer
                 {
                     yield return new Finding
                     {
+                        Id = IdFor("HubPower", device),
                         Severity = FindingSeverity.Tip,
                         Title = $"{device.Name} may run short of power",
                         Explanation = $"It has no power supply of its own, so its devices share {budget} mA. Together they ask for up to {requested} mA.",
@@ -262,6 +273,7 @@ public static class HealthAnalyzer
         {
             yield return new Finding
             {
+                Id = "Charger",
                 Severity = FindingSeverity.Warning,
                 Title = "The charger can't keep up with this PC",
                 Explanation = "Windows reports that the connected power supply delivers less than the PC needs, so the battery charges slowly or drains.",
@@ -286,6 +298,7 @@ public static class HealthAnalyzer
                 string features = string.Join(" or ", failed.Select(m => m.Name ?? "an extra USB-C feature").Distinct());
                 yield return new Finding
                 {
+                    Id = IdFor("AlternateMode", device, node),
                     Severity = FindingSeverity.Warning,
                     Title = $"{device.Name} couldn't start {features}",
                     Explanation = "The accessory needs a USB-C feature that the socket or cable didn't provide. Video adapters and docks depend on these.",
@@ -300,6 +313,10 @@ public static class HealthAnalyzer
     private static PhysicalPort? AlternativeController(PhysicalTopology topology, PhysicalPort port)
         => topology.WithRole(PortRole.External).FirstOrDefault(p => p.Devices.Count == 0
             && !p.LogicalPorts.Select(l => l.ControllerTag).Intersect(port.LogicalPorts.Select(l => l.ControllerTag)).Any());
+
+    /// <summary>A device that Windows couldn't identify is known by its port.</summary>
+    private static string IdFor(string check, PhysicalDevice device, UsbNode? node = null)
+        => $"{check}|{(node ?? device.Primary).InstanceId ?? device.Id}";
 
     private static string Capitalize(string text) => char.ToUpperInvariant(text[0]) + text[1..];
 

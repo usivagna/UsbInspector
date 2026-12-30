@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.Storage.Pickers;
+using Microsoft.Windows.System.Power;
 using UsbInspector.Core.Interop;
 using UsbInspector.Core.Models;
 using UsbInspector.Core.Services;
@@ -19,16 +20,33 @@ public sealed partial class MainPageViewModel : ObservableObject
 {
     private const int MaxLogEntries = 200;
 
+    /// <summary>How long USB has to be quiet before a scan, and when to stop waiting for a device that never settles.</summary>
+    private static readonly TimeSpan SettlingTime = TimeSpan.FromMilliseconds(800);
+    private static readonly TimeSpan SettlingTimeInBackground = TimeSpan.FromMilliseconds(2500);
+    private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan LongestInstall = TimeSpan.FromMinutes(1);
+
     private readonly DispatcherQueue _dispatcher = DispatcherQueue.GetForCurrentThread();
     private readonly DeviceWatcher _watcher = new();
     private readonly ConnectionStabilityTracker _stability = new();
-    private readonly PortLayoutStore _nameStore = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UsbInspector", "port-layout.json"));
+    private readonly PortLayoutStore _nameStore = new(Path.Combine(DataFolder, "port-layout.json"));
     private readonly DispatcherQueueTimer _rescan;
+
+    private readonly List<UsbDeviceEvent> _eventsSinceScan = new();
+
+    /// <summary>Each device, with the hubs it is behind, from the last scan it was in. By its instance ID and those of its parts.</summary>
+    private readonly Dictionary<string, IReadOnlyList<PhysicalDevice>> _lastSeen = new(StringComparer.OrdinalIgnoreCase);
 
     private Dictionary<string, PortAssignment> _names = new(StringComparer.OrdinalIgnoreCase);
     private UsbSnapshot? _snapshot;
+
+    /// <summary>The last scan of this PC, which a saved snapshot may be covering.</summary>
+    private ScanResult? _live;
+    private DateTimeOffset _waitingSince;
+    private DateTime _today = DateTime.Today;
+    private Task _scan = Task.CompletedTask;
     private bool _rescanWhenDone;
+    private bool _isInstalling;
     private bool _isLeavingFile;
     private bool _namesAreReadable = true;
 
@@ -45,18 +63,41 @@ public sealed partial class MainPageViewModel : ObservableObject
             ErrorText = $"Your saved socket names couldn't be read: {ex.Message}";
         }
 
-        // Plugging one device in raises a burst of notifications; scan once they settle.
         _rescan = _dispatcher.CreateTimer();
-        _rescan.Interval = TimeSpan.FromMilliseconds(800);
         _rescan.IsRepeating = false;
-        _rescan.Tick += (_, _) => RescanAfterChange();
+        _rescan.Tick += async (_, _) => await ScanOnceInstalledAsync();
 
         _watcher.DeviceChanged += e => _dispatcher.TryEnqueue(() => OnDeviceEvent(e));
         _watcher.Start();
+
+        try
+        {
+            // A charger too weak for the PC is a problem, but plugging one in isn't always a USB event.
+            PowerManager.PowerSupplyStatusChanged += (_, _) => _dispatcher.TryEnqueue(ScanOnceSettled);
+        }
+        catch (Exception)
+        {
+            // Then the charger is only looked at when something happens on USB.
+        }
     }
+
+    /// <summary>Where everything the user has set up is kept.</summary>
+    public static string DataFolder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UsbInspector");
 
     /// <summary>Raised on every choice, even of what is already selected, so a closed inspector can open again.</summary>
     public event Action? Selected;
+
+    /// <summary>Raised after every scan of this PC, even while a saved snapshot is on screen.</summary>
+    public event Action<LiveUpdate>? Scanned;
+
+    /// <summary>Raised when a device starts to look faulty in a way that no scan can show.</summary>
+    public event Action<BackgroundNotice>? KeepsReconnecting;
+
+    /// <summary>
+    /// Whether the window is out of sight. Nobody is waiting for the map then, so scans hold off until a dock and
+    /// everything on it is ready.
+    /// </summary>
+    public Func<bool> IsInBackground { get; set; } = () => false;
 
     public ObservableCollection<ActivityItem> Activity { get; } = new();
     public ObservableCollection<string> RawEvents { get; } = new();
@@ -95,14 +136,7 @@ public sealed partial class MainPageViewModel : ObservableObject
     public bool HasNotice => Notice is not null;
     public string NoticeText => Notice is { } n ? new ActivityItem(n).Text + ": " + n.Detail : string.Empty;
 
-    /// <summary>The device the notice is about or, once it is unplugged, the socket it was on.</summary>
-    public Selection NoticeTarget => Notice switch
-    {
-        null => Selection.ThisPc,
-        { Kind: DeviceChangeKind.Disconnected, Socket.IsStandIn: true } => Selection.ThisPc,
-        { Kind: DeviceChangeKind.Disconnected } n => Selection.For(n.Socket),
-        { } n => Selection.For(n.Device),
-    };
+    public Selection NoticeSelection => Notice is { } n ? NoticeTarget.For(n).Selection : Selection.ThisPc;
 
     public bool IsViewingFile => FileText is not null;
     public bool IsLive => !IsViewingFile;
@@ -114,13 +148,7 @@ public sealed partial class MainPageViewModel : ObservableObject
 
     public int IssueCount => Health?.IssueCount ?? 0;
     public bool HasIssues => IssueCount > 0;
-    public string HealthTitle => IssueCount switch
-    {
-        _ when Health is null => "Not checked yet",
-        0 => "Everything looks fine",
-        1 => "1 thing needs attention",
-        int n => $"{n} things need attention",
-    };
+    public string HealthTitle => Health?.Summary ?? "Not checked yet";
 
     public string HealthDetail => Topology is null ? string.Empty
         : $"Checked {Text.Count(Topology.AllDevices().Count(), "device")}, including the ones built in to the PC.";
@@ -129,25 +157,36 @@ public sealed partial class MainPageViewModel : ObservableObject
     public bool HasScanNotes => ScanNotes.Length > 0;
 
     [RelayCommand]
-    private async Task RefreshAsync()
+    private Task RefreshAsync()
     {
         _isLeavingFile = IsViewingFile;
-        if (IsScanning)
-        {
-            _rescanWhenDone = true;
-            return;
-        }
+        return ScanAsync();
+    }
 
-        IsScanning = true;
+    /// <summary>
+    /// Scans this PC. A saved snapshot stays on screen, because only the user decides to leave it, but what is
+    /// going on in this PC is kept track of all the same. When a scan is running already, another one follows it.
+    /// </summary>
+    public Task ScanAsync()
+    {
+        IsScanning = IsLive || _isLeavingFile;
+        _rescanWhenDone = !_scan.IsCompleted;
+        return _rescanWhenDone ? _scan : _scan = ScanUntilCurrentAsync();
+    }
+
+    private async Task ScanUntilCurrentAsync()
+    {
         try
         {
             do
             {
                 _rescanWhenDone = false;
-                UsbSnapshot snapshot = await Task.Run(() => new UsbInspectorService().Capture());
+                UsbDeviceEvent[] events = [.. _eventsSinceScan];
+                _eventsSinceScan.Clear();
+                ScanResult scan = Track(await Task.Run(() => new UsbInspectorService().Capture()), events);
                 if (IsViewingFile && !_isLeavingFile)
                 {
-                    continue; // A file was opened during the scan; don't pull the user away from it.
+                    continue;
                 }
 
                 if (_isLeavingFile)
@@ -156,7 +195,7 @@ public sealed partial class MainPageViewModel : ObservableObject
                     Selection = Selection.ThisPc; // what was selected is in another PC
                 }
 
-                Show(snapshot, compareWithPrevious: !_isLeavingFile);
+                Show(scan);
                 _isLeavingFile = false;
             }
             while (_rescanWhenDone);
@@ -166,6 +205,49 @@ public sealed partial class MainPageViewModel : ObservableObject
             IsScanning = false;
         }
     }
+
+    /// <summary>Works out what a scan of this PC found and what has changed since the last one.</summary>
+    private ScanResult Track(UsbSnapshot snapshot, IReadOnlyList<UsbDeviceEvent> events)
+    {
+        ScanResult? before = _live;
+        var after = ScanResult.From(snapshot, _names);
+        if (snapshot.HostControllers.Count == 0 && before?.Snapshot.HostControllers.Count > 0)
+        {
+            return after; // The scan failed. That doesn't mean everything was unplugged.
+        }
+
+        _live = after;
+        foreach ((PhysicalDevice device, _) in after.Topology.AllDevices())
+        {
+            IReadOnlyList<PhysicalDevice> path = after.Topology.PathTo(device.Primary).Select(p => p.Device).ToList();
+            foreach (string id in device.InstanceIdsWithParts)
+            {
+                _lastSeen[id] = path;
+            }
+        }
+
+        IReadOnlyList<DeviceChange> changes = before is null ? [] : SnapshotDiff.Compare(before.Topology, after.Topology, events);
+        foreach (DeviceChange change in changes)
+        {
+            Log(new ActivityItem(change));
+            if (IsLive)
+            {
+                Notice = change;
+            }
+        }
+
+        Scanned?.Invoke(new LiveUpdate(before, after,
+            changes.Where(c => !c.Device.InstanceIds.Any(IsUnstable)).ToList(),
+            events.Where(e => !IsUnstable(e.InstanceId)).ToList()));
+        return after;
+    }
+
+    /// <summary>True for a device that keeps reconnecting, and for everything on a hub that does.</summary>
+    private bool IsUnstable(string? instanceId) => instanceId is not null
+        && (_stability.IsUnstable(instanceId, DateTimeOffset.UtcNow)
+            || PathTo(instanceId).SelectMany(d => d.InstanceIds).Any(id => _stability.IsUnstable(id, DateTimeOffset.UtcNow)));
+
+    private IReadOnlyList<PhysicalDevice> PathTo(string instanceId) => _lastSeen.GetValueOrDefault(instanceId) ?? [];
 
     [RelayCommand]
     public void Select(Selection selection)
@@ -190,7 +272,7 @@ public sealed partial class MainPageViewModel : ObservableObject
             _nameStore.Save(updated);
             _names = updated;
             ErrorText = null;
-            Show(_snapshot!, compareWithPrevious: false);
+            Show(Track(_snapshot!, []));
         }
         catch (Exception ex)
         {
@@ -200,30 +282,16 @@ public sealed partial class MainPageViewModel : ObservableObject
 
     partial void OnShowAllPortsChanged(bool value) => RebuildMap();
 
-    private void Show(UsbSnapshot snapshot, bool compareWithPrevious)
+    private void Show(ScanResult scan)
     {
-        bool isFirst = _snapshot is null;
-        PhysicalTopology? previous = Topology;
-        _snapshot = snapshot;
-        Topology = PhysicalTopologyBuilder.Build(snapshot, IsLive ? _names : null);
-        Health = HealthAnalyzer.Analyze(snapshot, Topology);
+        (_snapshot, Topology, Health) = scan;
         Selection = Selection.UpdatedFor(Topology);
         Devices = Topology.AllPorts().SelectMany(p => p.Devices.Select(d => new DeviceListItem(d, p, Topology, Health))).ToList();
-        History = snapshot.History.Select(h => new HistoryItem(h)).ToList();
+        History = _snapshot.History.Select(h => new HistoryItem(h)).ToList();
         Usb4Routers = Usb4Card.Build(Topology, SelectCommand);
         OnPropertyChanged(nameof(HasUsb4));
         OnPropertyChanged(nameof(NeedsAdminForUsb4));
         OnPropertyChanged(nameof(HasScanNotes));
-
-        if (compareWithPrevious && !isFirst && previous is not null)
-        {
-            foreach (DeviceChange change in SnapshotDiff.Compare(previous, Topology))
-            {
-                Log(new ActivityItem(change));
-                Notice = change;
-            }
-        }
-
         RebuildMap();
         UpdateInspector();
     }
@@ -266,27 +334,78 @@ public sealed partial class MainPageViewModel : ObservableObject
     {
         RawEvents.Insert(0, e.Description);
         Trim(RawEvents);
+        _eventsSinceScan.Add(e);
+        CheckStability(e);
+        ScanOnceSettled();
+    }
 
-        if (_stability.Record(e) is int arrivals)
+    private void CheckStability(UsbDeviceEvent e)
+    {
+        bool isTold = IsUnstable(e.InstanceId);
+        if (_stability.Record(e) is not int arrivals)
         {
-            string name = Topology?.AllDevices().FirstOrDefault(d => d.Device.InstanceIds.Contains(e.InstanceId, StringComparer.OrdinalIgnoreCase)).Device?.Name
-                ?? "A USB device";
-            Log(new ActivityItem($"{name} keeps reconnecting",
-                $"{arrivals} times in the last minute. A loose plug, a worn cable or too little power usually causes this."));
+            return;
         }
 
-        if (IsLive || _isLeavingFile)
+        IReadOnlyList<PhysicalDevice> path = PathTo(e.InstanceId!);
+        if (path.SkipLast(1).SelectMany(hub => hub.InstanceIds).Any(IsUnstable))
         {
-            _rescan.Start();
+            return; // A hub that drops out takes everything on it along, so the hub is to blame.
+        }
+
+        var item = new ActivityItem($"{path.LastOrDefault()?.Name ?? "A USB device"} keeps reconnecting",
+            $"{arrivals} times in the last minute. A loose plug, a worn cable or too little power usually causes this.");
+        Log(item);
+        if (!isTold)
+        {
+            Selection target = path.Count > 0 ? Selection.For(path[^1]) : Selection.ThisPc;
+            KeepsReconnecting?.Invoke(new BackgroundNotice(NoticeKind.Warning, item.Text, item.Detail, NoticeTarget.OnMap(target)));
         }
     }
 
-    private void RescanAfterChange()
+    /// <summary>Plugging one device in raises a burst of notifications, so this waits for the last of them.</summary>
+    private void ScanOnceSettled()
     {
-        // A file may have been opened since the change; only the user decides to leave it.
-        if (IsLive || _isLeavingFile)
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (!_rescan.IsRunning)
         {
-            RefreshCommand.Execute(null);
+            _waitingSince = now;
+        }
+        else if (now - _waitingSince > (_isInstalling ? LongestInstall : LongestWait))
+        {
+            return;
+        }
+
+        _rescan.Interval = IsInBackground() ? SettlingTimeInBackground : SettlingTime;
+        _rescan.Start();
+    }
+
+    /// <summary>
+    /// Scans, unless Windows is still installing something and nobody is watching: a new device would be announced
+    /// as one that doesn't work.
+    /// </summary>
+    private Task ScanOnceInstalledAsync()
+    {
+        _isInstalling = IsInBackground() && DateTimeOffset.UtcNow - _waitingSince < LongestInstall && DeviceWatcher.IsInstalling;
+        if (_isInstalling)
+        {
+            _rescan.Start();
+            return Task.CompletedTask;
+        }
+
+        return ScanAsync();
+    }
+
+    /// <summary>Has the activity list show the day of anything that is no longer from today.</summary>
+    public void UpdateDates()
+    {
+        if (_today != DateTime.Today)
+        {
+            _today = DateTime.Today;
+            for (int i = 0; i < Activity.Count; i++)
+            {
+                Activity[i] = Activity[i];
+            }
         }
     }
 
@@ -375,14 +494,12 @@ public sealed partial class MainPageViewModel : ObservableObject
         try
         {
             UsbSnapshot snapshot = await Task.Run(() => SnapshotExporter.FromJson(File.ReadAllText(path)));
-            _rescan.Stop();
-            _rescanWhenDone = false;
             _isLeavingFile = false;
             FileText = $"You're viewing a snapshot of {UsbDeviceNames.ForPc(snapshot)}, saved {TimeText.Format(snapshot.CapturedAtUtc)}.";
             Notice = null;
             ErrorText = null;
             Selection = Selection.ThisPc;
-            Show(snapshot, compareWithPrevious: false);
+            Show(ScanResult.From(snapshot));
             return true;
         }
         catch (Exception ex)
@@ -398,7 +515,7 @@ public sealed partial class MainPageViewModel : ObservableObject
         try
         {
             Process.Start(new ProcessStartInfo { FileName = Environment.ProcessPath!, UseShellExecute = true, Verb = "runas" });
-            Application.Current.Exit();
+            App.Quit();
         }
         catch (System.ComponentModel.Win32Exception)
         {

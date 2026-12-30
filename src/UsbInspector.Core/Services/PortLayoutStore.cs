@@ -30,13 +30,19 @@ public sealed class PortLayoutStore(string path)
         return result;
     }
 
-    public void Save(IReadOnlyDictionary<string, PortAssignment> assignments)
+    public void Save(IReadOnlyDictionary<string, PortAssignment> assignments) => WholeFile.Write(path, JsonSerializer.Serialize(assignments));
+}
+
+internal static class WholeFile
+{
+    /// <summary>Replaces a file in one step, so that a crash or a full disk can't leave half of it behind.</summary>
+    public static void Write(string path, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         string temporary = path + ".tmp";
         try
         {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(assignments));
+            File.WriteAllText(temporary, text);
             File.Move(temporary, path, overwrite: true);
         }
         finally

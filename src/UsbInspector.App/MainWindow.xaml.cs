@@ -24,6 +24,28 @@ public sealed partial class MainWindow : Window
 
         // Navigate the root frame to the main page on startup.
         RootFrame.Navigate(typeof(MainPage));
+        Activated += (_, e) =>
+        {
+            if (e.WindowActivationState != WindowActivationState.Deactivated)
+            {
+                Page.OnReturned();
+            }
+        };
+    }
+
+    public MainPage Page => (MainPage)RootFrame.Content;
+
+    /// <summary>Shows the window wherever it was: closed to the background, minimized or behind another one.</summary>
+    public void BringToFront()
+    {
+        AppWindow.Show();
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized } presenter)
+        {
+            presenter.Restore();
+        }
+
+        Activate();
+        Windows.Win32.PInvoke.SetForegroundWindow((Windows.Win32.Foundation.HWND)WinRT.Interop.WindowNative.GetWindowHandle(this));
     }
 
     /// <summary>Opens wide enough for the map and inspector side by side, but never larger than the screen.</summary>
