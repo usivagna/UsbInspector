@@ -26,7 +26,7 @@ release notes say whether a release is signed.
 
 ## How to use it
 
-https://github.com/user-attachments/assets/6260c6f4-691b-42be-b8fb-38818273b369
+https://github.com/user-attachments/assets/31dcee05-5cae-481c-959c-17bd932152b9
 
 *This two-and-a-half-minute video has captions and no sound. The steps below cover the same ground.*
 
