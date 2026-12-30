@@ -183,6 +183,7 @@ jobs:
     - name: Start in the background
       run: |
         $exe = "$env:App_Folder\UsbInspector.App.exe"
+        if (-not (Test-Path $env:Startup_Apps)) { New-Item $env:Startup_Apps -Force | Out-Null } # a new PC has no such key yet
         Set-ItemProperty $env:Startup_Apps 'USB Inspector' "`"$exe`" --background"
         $app = Start-Process $exe '--background' -PassThru
         Start-Sleep 15
